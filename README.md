@@ -372,6 +372,6 @@ RationApplication/
 
 ---
 
-<p align="center">
+<p align = "center">
   <i>"Ensuring food security through transparent and technological innovation."</i>
 </p>
