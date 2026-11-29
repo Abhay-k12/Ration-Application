@@ -90,3 +90,7 @@ def verify_faces():
 
 if __name__ == '__main__':
     app.run(port=5000, debug=True)
+
+
+# .\myenv\Scripts\Activate.ps1 
+# python app.py
