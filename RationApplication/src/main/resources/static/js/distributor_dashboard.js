@@ -4,6 +4,16 @@ let currentComplaints = [];
 let currentSchemes = [];
 let currentQRData = null;
 
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 if (!window.getAuthToken || !window.login) {
     console.error('[API] API client not loaded');
     window.location.href = '/login_page.html';
@@ -459,7 +469,7 @@ async function loadSchemes() {
         }
 
         if (schemesList.length === 0) {
-            if (container) container.innerHTML = '<p style="text-align: center; color: var(--gray); padding: 40px;">No schemes found for your district</p>';
+            if (container) container.innerHTML = '<p style="text-align: center; color: var(--gray); padding: 40px;">No active schemes found for your district</p>';
             return;
         }
 
@@ -467,23 +477,48 @@ async function loadSchemes() {
 
         schemesList.forEach(scheme => {
             const card = document.createElement('div');
-            card.className = 'scheme-card';
-            card.innerHTML = `
-                <div class="scheme-header">
-                    <h4>${scheme.schemeName || scheme.schemeType}</h4>
-                    <span class="status-badge status-approved">Active</span>
+            card.style.display = 'flex';
+            card.style.justifyContent = 'space-between';
+            card.style.alignItems = 'center';
+            card.style.background = '#f8fafc';
+            card.style.border = '1px solid #e2e8f0';
+            card.style.borderRadius = '12px';
+            card.style.padding = '20px';
+            card.style.flexWrap = 'wrap';
+            card.style.gap = '20px';
+
+            let itemsHtml = (scheme.suppliesName || []).map((name, idx) => `
+                <div style="background: white; padding: 10px 16px; border-radius: 8px; border: 1px solid #cbd5e1; display: flex; flex-direction: column; align-items: center; min-width: 110px;">
+                    <span style="font-weight: 600; color: var(--primary); font-size: 14px;">${escapeHtml(name)}</span>
+                    <span style="color: var(--secondary); font-weight: 700; font-size: 13px; margin-top: 4px;">${scheme.supplyPerPerson ? scheme.supplyPerPerson[idx] : 0} kg @ ₹${scheme.suppliesCost ? scheme.suppliesCost[idx] : 0}</span>
                 </div>
-                <p><strong>District:</strong> ${scheme.stateDistrictCode}</p>
-                <div class="scheme-items">
-                    ${scheme.suppliesName ? scheme.suppliesName.map((name, idx) => `
-                        <div class="scheme-item">${name}: ${scheme.supplyPerPerson[idx]} kg @ Rs ${scheme.suppliesCost[idx]}</div>
-                    `).join('') : ''}
+            `).join('');
+
+            const displayName = (scheme.schemeName || scheme.schemeType || '').replace(/_/g, ' ');
+
+            card.innerHTML = `
+                <!-- Left Side: Scheme Info -->
+                <div style="flex: 1; min-width: 250px; max-width: 100%;">
+                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;">
+                        <h4 style="color: var(--primary); font-size: 1.2rem; margin: 0; word-break: break-word;">${escapeHtml(displayName)}</h4>
+                        <span style="background: #dcfce7; color: #16a34a; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap;">Active</span>
+                    </div>
+                    <p style="color: var(--gray); font-size: 14px; margin: 0;"><i class="ri-map-pin-line"></i> District: <strong>${escapeHtml(scheme.stateDistrictCode)}</strong></p>
+                </div>
+
+                <!-- Right Side: Supplies List -->
+                <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; flex: 2;">
+                    ${itemsHtml}
                 </div>
             `;
             if (container) container.appendChild(card);
         });
     } catch (error) {
         console.error('[SCHEMES] Error:', error);
+        const container = document.getElementById('schemesContainer');
+        if (container) {
+            container.innerHTML = '<p style="text-align: center; color: var(--danger); padding: 40px;">Failed to load schemes</p>';
+        }
     }
 }
 
