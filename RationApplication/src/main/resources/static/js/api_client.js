@@ -222,6 +222,10 @@ async function getDistributorComplaints() {
     return apiRequest('/distributor/getComplaints', 'GET');
 }
 
+async function getDistributorTodaySummary() {
+    return apiRequest('/distributor/getTodaySummary', 'GET');
+}
+
 async function submitDistributorComplaint(title, description, category, priority) {
     return apiRequest('/distributor/submitComplaint', 'POST', {
         complaintTitle: title,
