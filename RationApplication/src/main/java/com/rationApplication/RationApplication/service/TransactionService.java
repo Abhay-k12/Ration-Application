@@ -406,8 +406,8 @@ public class TransactionService {
 
     /**
      * Computes live operational metrics for the distributor sidebar summary:
-     * today's/monthly/all-time served counts & ration weights, pending monthly verifications,
-     * and remaining monthly district commodity quota based on active schemes and unclaimed beneficiaries.
+     * today's/monthly/all-time served counts & ration weights, and total distributors
+     * registered in the same region (stateDistrictCode).
      */
     public Map<String, Object> getDistributorTodaySummary(String distributorUsername) {
         Map<String, Object> summary = new HashMap<>();
@@ -458,77 +458,10 @@ public class TransactionService {
             }
         }
 
-        int pendingMonthlyClaims = 0;
-        int unverifiedCount = 0;
-        int totalDistrictBeneficiaries = 0;
-        Map<String, Double> remainingStockMap = new LinkedHashMap<>();
-
-        if (stateDistrictCode != null && !stateDistrictCode.isEmpty()) {
-            List<Beneficiary> districtBeneficiaries = beneficiaryRepository.findByStateDistrictCode(stateDistrictCode);
-            if (districtBeneficiaries == null) {
-                districtBeneficiaries = Collections.emptyList();
-            }
-            totalDistrictBeneficiaries = districtBeneficiaries.size();
-
-            List<Scheme> districtSchemes = schemeRepository.findByStateDistrictCode(stateDistrictCode);
-            if (districtSchemes == null) {
-                districtSchemes = Collections.emptyList();
-            }
-
-            Map<SchemeType, Scheme> schemeByType = new HashMap<>();
-            for (Scheme s : districtSchemes) {
-                if (s != null && s.getSchemeType() != null) {
-                    schemeByType.put(s.getSchemeType(), s);
-                    if (s.getSchemeType() != SchemeType.OTHERS && s.getSuppliesName() != null) {
-                        for (String name : s.getSuppliesName()) {
-                            if (name != null && !name.isBlank()) {
-                                remainingStockMap.putIfAbsent(name, 0.0);
-                            }
-                        }
-                    }
-                }
-            }
-            if (remainingStockMap.isEmpty()) {
-                for (Scheme s : districtSchemes) {
-                    if (s != null && s.getSuppliesName() != null) {
-                        for (String name : s.getSuppliesName()) {
-                            if (name != null && !name.isBlank()) {
-                                remainingStockMap.putIfAbsent(name, 0.0);
-                            }
-                        }
-                    }
-                }
-            }
-
-            Set<String> claimedThisMonth = new HashSet<>(monthBeneficiaries);
-            for (Beneficiary b : districtBeneficiaries) {
-                if (b != null && hasClaimedInMonth(b, currentMonth)) {
-                    claimedThisMonth.add(b.getUsername());
-                }
-            }
-
-            for (Beneficiary b : districtBeneficiaries) {
-                if (b == null) continue;
-                if (!b.isUserActive()) {
-                    unverifiedCount++;
-                    continue;
-                }
-                if (claimedThisMonth.contains(b.getUsername())) {
-                    continue;
-                }
-
-                pendingMonthlyClaims++;
-                accumulateBeneficiaryEntitlement(b, schemeByType, remainingStockMap);
-            }
+        long regionDistributors = 0L;
+        if (stateDistrictCode != null && !stateDistrictCode.isBlank()) {
+            regionDistributors = userRepository.countByRolesContainsAndStateDistrictCode("DISTRIBUTOR", stateDistrictCode);
         }
-
-        Map<String, Double> roundedStock = new LinkedHashMap<>();
-        for (Map.Entry<String, Double> entry : remainingStockMap.entrySet()) {
-            roundedStock.put(entry.getKey(), roundTwoDecimals(entry.getValue()));
-        }
-
-        String stockAvailableText = formatStockSummary(roundedStock, true);
-        String stockAvailableFullText = formatStockSummary(roundedStock, false);
 
         summary.put("success", true);
         summary.put("distributorUsername", distributorUsername);
@@ -539,13 +472,7 @@ public class TransactionService {
         summary.put("todayRationDistributed", roundTwoDecimals(todayRationKg));
         summary.put("monthRationDistributed", roundTwoDecimals(monthRationKg));
         summary.put("totalRationDistributed", roundTwoDecimals(totalRationKg));
-        summary.put("pendingVerifications", pendingMonthlyClaims + unverifiedCount);
-        summary.put("pendingMonthlyClaims", pendingMonthlyClaims);
-        summary.put("unverifiedBeneficiaries", unverifiedCount);
-        summary.put("totalDistrictBeneficiaries", totalDistrictBeneficiaries);
-        summary.put("remainingStock", roundedStock);
-        summary.put("stockAvailableText", stockAvailableText);
-        summary.put("stockAvailableFullText", stockAvailableFullText);
+        summary.put("regionDistributors", regionDistributors);
 
         return summary;
     }
@@ -559,88 +486,8 @@ public class TransactionService {
         return sum;
     }
 
-    private boolean hasClaimedInMonth(Beneficiary beneficiary, YearMonth month) {
-        if (beneficiary.getTransactions() == null) return false;
-        for (Transaction tx : beneficiary.getTransactions()) {
-            if (tx != null && tx.getDateOfTransaction() != null
-                    && YearMonth.from(tx.getDateOfTransaction()).equals(month)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void accumulateBeneficiaryEntitlement(Beneficiary beneficiary,
-                                                  Map<SchemeType, Scheme> schemeByType,
-                                                  Map<String, Double> stockMap) {
-        if (beneficiary.getMembers() == null || beneficiary.getMembers().isEmpty()) {
-            return;
-        }
-        int adultCount = 0;
-        int childCount = 0;
-        for (com.rationApplication.RationApplication.entity.Aadhaar member : beneficiary.getMembers()) {
-            if (member == null) continue;
-            if (calculateAge(member.getDateOfBirth()) < 5) {
-                childCount++;
-            } else {
-                adultCount++;
-            }
-        }
-
-        if (childCount > 0) {
-            addSchemeSupplies(schemeByType.get(SchemeType.CHILD_SCHEME), childCount, stockMap);
-        }
-        if (adultCount > 0) {
-            SchemeType adultType = determineSchemeByIncome(beneficiary.getAnnualIncome());
-            addSchemeSupplies(schemeByType.get(adultType), adultCount, stockMap);
-        }
-    }
-
-    private void addSchemeSupplies(Scheme scheme, int memberCount, Map<String, Double> stockMap) {
-        if (scheme == null || scheme.getSuppliesName() == null || scheme.getSupplyPerPerson() == null) {
-            return;
-        }
-        int count = Math.min(scheme.getSuppliesName().size(), scheme.getSupplyPerPerson().size());
-        for (int i = 0; i < count; i++) {
-            String supplyName = scheme.getSuppliesName().get(i);
-            Float perPerson = scheme.getSupplyPerPerson().get(i);
-            if (supplyName == null || supplyName.isBlank() || perPerson == null) continue;
-            stockMap.put(supplyName, stockMap.getOrDefault(supplyName, 0.0) + (perPerson * memberCount));
-        }
-    }
-
     private double roundTwoDecimals(double val) {
         return Math.round(val * 100.0) / 100.0;
-    }
-
-    private String formatWeight(double kg) {
-        double rounded = roundTwoDecimals(kg);
-        if (Math.abs(rounded - Math.rint(rounded)) < 1e-6) {
-            return String.valueOf((long) Math.rint(rounded));
-        }
-        return String.format(Locale.US, "%.2f", rounded).replaceAll("0+$", "").replaceAll("\\.$", "");
-    }
-
-    private String formatStockSummary(Map<String, Double> stockMap, boolean compact) {
-        if (stockMap == null || stockMap.isEmpty()) {
-            return "No active stock";
-        }
-        List<Map.Entry<String, Double>> entries = new ArrayList<>(stockMap.entrySet());
-        if (compact && entries.size() > 2) {
-            entries.sort((a, b) -> Double.compare(b.getValue() > 0 ? 1 : 0, a.getValue() > 0 ? 1 : 0));
-        }
-
-        int limit = compact ? Math.min(2, entries.size()) : entries.size();
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < limit; i++) {
-            if (i > 0) sb.append(", ");
-            Map.Entry<String, Double> e = entries.get(i);
-            sb.append(e.getKey()).append(" ").append(formatWeight(e.getValue())).append("kg");
-        }
-        if (compact && entries.size() > 2) {
-            sb.append(" +").append(entries.size() - 2);
-        }
-        return sb.toString();
     }
 
     // RESULT CLASS

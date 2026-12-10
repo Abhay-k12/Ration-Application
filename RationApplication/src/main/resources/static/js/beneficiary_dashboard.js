@@ -3,15 +3,21 @@ let currentComplaints = [];
 let currentTransactions = [];
 
 window.addEventListener('load', () => {
-    if (typeof isSessionValid === 'function' && !isSessionValid()) {
-        console.log('[AUTH] Session duration (1 hr) expired, redirecting to login');
-        removeAuthToken();
+    if (typeof ensureRoleSession === 'function' && !ensureRoleSession('BENEFICIARY')) {
+        console.log('[AUTH] No valid BENEFICIARY session, redirecting to login');
         window.location.href = '/login_page.html';
         return;
     }
 
-    const token = typeof getAuthToken === 'function' ? getAuthToken() : (sessionStorage.getItem('jwtToken') || localStorage.getItem('jwtToken'));
-    const userRole = typeof getUserRole === 'function' ? getUserRole() : (sessionStorage.getItem('userRole') || localStorage.getItem('userRole'));
+    if (typeof isSessionValid === 'function' && !isSessionValid()) {
+        console.log('[AUTH] Session duration (1 hr) expired, redirecting to login');
+        removeAuthToken('BENEFICIARY');
+        window.location.href = '/login_page.html';
+        return;
+    }
+
+    const token = typeof getAuthToken === 'function' ? getAuthToken() : sessionStorage.getItem('jwtToken');
+    const userRole = typeof getUserRole === 'function' ? getUserRole() : sessionStorage.getItem('userRole');
 
     console.log('[AUTH] Token:', token ? 'Present' : 'Missing');
     console.log('[AUTH] Role:', userRole);
@@ -80,9 +86,9 @@ function setupEventListeners() {
 
 async function loadBeneficiaryData() {
     try {
-        const username = localStorage.getItem('username');
-        const email = localStorage.getItem('email');
-        const stateDistrictCode = localStorage.getItem('stateDistrictCode');
+        let username = typeof getUsername === 'function' ? getUsername() : sessionStorage.getItem('username');
+        let email = typeof getUserEmail === 'function' ? getUserEmail() : sessionStorage.getItem('email');
+        let stateDistrictCode = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
 
         console.log('[DATA] Username:', username);
         console.log('[DATA] Email:', email);
@@ -115,8 +121,20 @@ async function loadBeneficiaryData() {
         try {
             const profile = await getBeneficiaryProfile();
             if (profile && !profile.error) {
+                username = profile.username || username;
+                email = profile.email || email;
+                stateDistrictCode = profile.stateDistrictCode || stateDistrictCode;
+                try {
+                    if (username) sessionStorage.setItem('username', username);
+                    if (email) sessionStorage.setItem('email', email);
+                    if (stateDistrictCode) sessionStorage.setItem('stateDistrictCode', stateDistrictCode);
+                } catch (_) {}
+
+                if (beneficiaryNameEl) beneficiaryNameEl.textContent = profile.fullName || username || 'Beneficiary';
+                if (rcNumberEl) rcNumberEl.textContent = username || '--';
+                if (locationInfoEl) locationInfoEl.textContent = stateDistrictCode || 'District';
                 if (cardTypeEl) cardTypeEl.textContent = profile.fullName || username;
-                if (issueDateEl) issueDateEl.textContent = profile.email || email;
+                if (issueDateEl) issueDateEl.textContent = email;
                 if (validDateEl) validDateEl.textContent = profile.isActive ? 'Active' : 'Inactive';
                 if (districtInfoEl) districtInfoEl.textContent = new Date(profile.createdAt).toLocaleDateString() || '--';
             } else {
@@ -506,7 +524,7 @@ async function loadTransactions() {
 async function loadSchemes() {
     try {
         console.log('[SCHEMES] Loading schemes');
-        const stateDistrictCode = localStorage.getItem('stateDistrictCode');
+        const stateDistrictCode = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
         const response = await getSchemesByDistrict(stateDistrictCode);
 
         const container = document.getElementById('schemesContainer');
@@ -741,15 +759,17 @@ document.head.appendChild(style);
 let currentQrCodeData = null;
 
 function openEnlargedQRModal() {
+    const sessionUsername = typeof getUsername === 'function' ? getUsername() : sessionStorage.getItem('username');
+    const sessionDistrict = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
     const beneficiaryName = document.getElementById('qrBeneficiaryName')?.textContent || 
                             document.getElementById('beneficiaryName')?.textContent || 
-                            localStorage.getItem('username') || 'Beneficiary';
+                            sessionUsername || 'Beneficiary';
     const rcNumber = document.getElementById('qrRationCard')?.textContent || 
                      document.getElementById('rcNumber')?.textContent || 
-                     localStorage.getItem('username') || '--';
+                     sessionUsername || '--';
     const rawFamilyCount = document.getElementById('qrFamilyCount')?.textContent || 
                            document.getElementById('memberCount')?.textContent || '--';
-    const district = localStorage.getItem('stateDistrictCode') || 'UP-01';
+    const district = sessionDistrict || 'UP-01';
 
     const modalNameEl = document.getElementById('modalBeneficiaryName');
     const modalRcEl = document.getElementById('modalRcNumber');
@@ -867,8 +887,9 @@ async function downloadQR() {
         const img = document.querySelector('#modalQrCodeContainer img') || 
                     document.querySelector('#qrCodeDisplay img');
         if (img && img.src) {
+            const sessionUsername = typeof getUsername === 'function' ? getUsername() : sessionStorage.getItem('username');
             const rcNumber = document.getElementById('qrRationCard')?.textContent || 
-                             localStorage.getItem('username') || 'RationCard';
+                             sessionUsername || 'RationCard';
             const link = document.createElement('a');
             link.href = img.src;
             link.download = `RationPass_${rcNumber.trim()}.png`;
