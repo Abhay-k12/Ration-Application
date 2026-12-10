@@ -3,8 +3,13 @@ if (!window.getAuthToken || !window.login) {
     window.location.href = '/login_page.html';
 }
 
-const token = typeof getAuthToken === 'function' ? getAuthToken() : (sessionStorage.getItem('jwtToken') || localStorage.getItem('jwtToken'));
-const userRole = typeof getUserRole === 'function' ? getUserRole() : (sessionStorage.getItem('userRole') || localStorage.getItem('userRole'));
+if (typeof ensureRoleSession === 'function' && !ensureRoleSession('ADMIN')) {
+    console.log('[AUTH] No valid ADMIN session, redirecting');
+    window.location.href = '/login_page.html';
+}
+
+const token = typeof getAuthToken === 'function' ? getAuthToken() : sessionStorage.getItem('jwtToken');
+const userRole = typeof getUserRole === 'function' ? getUserRole() : sessionStorage.getItem('userRole');
 
 if (!token || userRole !== 'ADMIN') {
     console.log('[AUTH] Not authorized as ADMIN, redirecting');
@@ -12,15 +17,21 @@ if (!token || userRole !== 'ADMIN') {
 }
 
 window.addEventListener('load', () => {
-    if (typeof isSessionValid === 'function' && !isSessionValid()) {
-        console.log('[AUTH] Admin session duration expired (1 hr)');
-        removeAuthToken();
+    if (typeof ensureRoleSession === 'function' && !ensureRoleSession('ADMIN')) {
+        console.log('[AUTH] No valid ADMIN session on load, redirecting');
         window.location.href = '/login_page.html';
         return;
     }
 
-    const token = typeof getAuthToken === 'function' ? getAuthToken() : (sessionStorage.getItem('jwtToken') || localStorage.getItem('jwtToken'));
-    const userRole = typeof getUserRole === 'function' ? getUserRole() : (sessionStorage.getItem('userRole') || localStorage.getItem('userRole'));
+    if (typeof isSessionValid === 'function' && !isSessionValid()) {
+        console.log('[AUTH] Admin session duration expired (1 hr)');
+        removeAuthToken('ADMIN');
+        window.location.href = '/login_page.html';
+        return;
+    }
+
+    const token = typeof getAuthToken === 'function' ? getAuthToken() : sessionStorage.getItem('jwtToken');
+    const userRole = typeof getUserRole === 'function' ? getUserRole() : sessionStorage.getItem('userRole');
 
     console.log('[AUTH] Token present:', token ? true : false);
     console.log('[AUTH] User role:', userRole);
@@ -100,9 +111,9 @@ function setupEventListeners() {
 
 async function loadAdminData() {
     try {
-        const username = localStorage.getItem('username');
-        const email = localStorage.getItem('email');
-        const stateDistrictCode = localStorage.getItem('stateDistrictCode');
+        const username = typeof getUsername === 'function' ? getUsername() : sessionStorage.getItem('username');
+        const email = typeof getUserEmail === 'function' ? getUserEmail() : sessionStorage.getItem('email');
+        const stateDistrictCode = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
 
         console.log('[DATA] Username:', username);
         console.log('[DATA] Email:', email);
@@ -296,7 +307,7 @@ async function handleSchemeForm(e) {
 
     const schemeType = document.getElementById('schemeType').value;
     const schemeName = document.getElementById('schemeName')?.value || schemeType;
-    const adminDistrict = localStorage.getItem('stateDistrictCode');
+    const adminDistrict = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
     const stateDistrictCode = adminDistrict && adminDistrict.trim() !== '' ? adminDistrict : document.getElementById('stateDistrictCode').value;
 
     if (!schemeType || !stateDistrictCode) {
@@ -384,7 +395,7 @@ async function handleSchemeForm(e) {
 async function loadSchemes() {
     try {
         console.log('[SCHEMES] Loading schemes');
-        const stateDistrictCode = localStorage.getItem('stateDistrictCode');
+        const stateDistrictCode = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
 
         const response = await getSchemesByDistrict(stateDistrictCode);
 

@@ -241,12 +241,6 @@
       if (response.success) {
         console.log("[LOGIN] Login successful");
 
-        if (typeof removeAuthToken === "function") {
-          removeAuthToken();
-        }
-
-        setAuthToken(response.token);
-
         let targetRole = currentRole;
         if (response.roles && response.roles.length > 0) {
           const cleanRoles = response.roles.map((r) => r.replace(/^ROLE_/, "").toUpperCase());
@@ -261,16 +255,23 @@
         const emailVal = response.email || "";
         const sdcVal = response.stateDistrictCode || "";
 
-        try {
-          sessionStorage.setItem("username", usernameVal);
-          localStorage.setItem("username", usernameVal);
-          sessionStorage.setItem("userRole", targetRole);
-          localStorage.setItem("userRole", targetRole);
-          sessionStorage.setItem("email", emailVal);
-          localStorage.setItem("email", emailVal);
-          sessionStorage.setItem("stateDistrictCode", sdcVal);
-          localStorage.setItem("stateDistrictCode", sdcVal);
-        } catch (_) {}
+        if (typeof setAuthSession === "function") {
+          setAuthSession({
+            token: response.token,
+            username: usernameVal,
+            userRole: targetRole,
+            email: emailVal,
+            stateDistrictCode: sdcVal,
+          });
+        } else {
+          setAuthToken(response.token);
+          try {
+            sessionStorage.setItem("username", usernameVal);
+            sessionStorage.setItem("userRole", targetRole);
+            sessionStorage.setItem("email", emailVal);
+            sessionStorage.setItem("stateDistrictCode", sdcVal);
+          } catch (_) {}
+        }
 
         showSuccess(
           "Login successful! Welcome, " +
