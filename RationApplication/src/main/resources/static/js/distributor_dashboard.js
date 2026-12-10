@@ -131,7 +131,8 @@ async function loadDistributorData() {
         }
 
         if (shopLocationEl) {
-            shopLocationEl.textContent = 'Allocated District';
+            const district = localStorage.getItem('stateDistrictCode');
+            shopLocationEl.textContent = district ? `District: ${district}` : 'Allocated District';
             console.log('[SIDEBAR] Updated shop location');
         }
 
@@ -140,16 +141,75 @@ async function loadDistributorData() {
             console.log('[SIDEBAR] Updated shop name');
         }
 
-        // Load today's summary
+        // Load today's summary from backend
         const beneficiariesServedEl = document.getElementById('beneficiariesServed');
         const rationDistributedEl = document.getElementById('rationDistributed');
         const pendingVerificationsEl = document.getElementById('pendingVerifications');
         const stockAvailableEl = document.getElementById('stockAvailable');
 
-        if (beneficiariesServedEl) beneficiariesServedEl.textContent = '0';
-        if (rationDistributedEl) rationDistributedEl.textContent = '0 kg';
-        if (pendingVerificationsEl) pendingVerificationsEl.textContent = '0';
-        if (stockAvailableEl) stockAvailableEl.textContent = 'Wheat 0kg';
+        const summary = typeof getDistributorTodaySummary === 'function'
+            ? await getDistributorTodaySummary()
+            : null;
+
+        if (summary && summary.success) {
+            if (shopLocationEl && summary.stateDistrictCode) {
+                shopLocationEl.textContent = `District: ${summary.stateDistrictCode}`;
+            }
+
+            const formatWeight = (val) => Number(Number(val || 0).toFixed(2)).toString();
+
+            if (beneficiariesServedEl) {
+                const todayCount = summary.todayBeneficiariesServed || 0;
+                const monthCount = summary.monthBeneficiariesServed || 0;
+                const totalCount = summary.totalBeneficiariesServed || 0;
+
+                if (todayCount > 0) {
+                    beneficiariesServedEl.textContent = String(todayCount);
+                } else if (monthCount > 0) {
+                    beneficiariesServedEl.textContent = `0 (${monthCount} mo)`;
+                } else if (totalCount > 0) {
+                    beneficiariesServedEl.textContent = `0 (${totalCount} total)`;
+                } else {
+                    beneficiariesServedEl.textContent = '0';
+                }
+                beneficiariesServedEl.title = `Today: ${todayCount} | This Month: ${monthCount} | All Time: ${totalCount}`;
+            }
+
+            if (rationDistributedEl) {
+                const todayKg = Number(summary.todayRationDistributed || 0);
+                const monthKg = Number(summary.monthRationDistributed || 0);
+                const totalKg = Number(summary.totalRationDistributed || 0);
+
+                if (todayKg > 0) {
+                    rationDistributedEl.textContent = `${formatWeight(todayKg)} kg`;
+                } else if (monthKg > 0) {
+                    rationDistributedEl.textContent = `0 kg (${formatWeight(monthKg)} kg mo)`;
+                } else if (totalKg > 0) {
+                    rationDistributedEl.textContent = `0 kg (${formatWeight(totalKg)} kg total)`;
+                } else {
+                    rationDistributedEl.textContent = '0 kg';
+                }
+                rationDistributedEl.title = `Today: ${formatWeight(todayKg)} kg | This Month: ${formatWeight(monthKg)} kg | All Time: ${formatWeight(totalKg)} kg`;
+            }
+
+            if (pendingVerificationsEl) {
+                const pending = summary.pendingVerifications ?? 0;
+                pendingVerificationsEl.textContent = String(pending);
+                pendingVerificationsEl.title = `Pending monthly claims: ${summary.pendingMonthlyClaims ?? 0} | Unverified cards: ${summary.unverifiedBeneficiaries ?? 0} | Total district beneficiaries: ${summary.totalDistrictBeneficiaries ?? 0}`;
+            }
+
+            if (stockAvailableEl) {
+                stockAvailableEl.textContent = summary.stockAvailableText || 'No active stock';
+                stockAvailableEl.title = summary.stockAvailableFullText
+                    ? `Remaining monthly quota: ${summary.stockAvailableFullText}`
+                    : 'Remaining monthly quota';
+            }
+        } else {
+            if (beneficiariesServedEl) beneficiariesServedEl.textContent = '0';
+            if (rationDistributedEl) rationDistributedEl.textContent = '0 kg';
+            if (pendingVerificationsEl) pendingVerificationsEl.textContent = '0';
+            if (stockAvailableEl) stockAvailableEl.textContent = '--';
+        }
 
         console.log('[DATA] Distributor data loaded successfully');
     } catch (error) {
@@ -322,6 +382,7 @@ async function handleRegistration(e) {
             document.getElementById('registrationForm').reset();
             memberCount = 1;
             initializeFamilyForm();
+            loadDistributorData();
         } else {
             console.log('[REGISTER] Registration failed:', response?.message);
             showCustomAlert('Error: ' + (response?.message || 'Registration failed'), 'Error');
@@ -905,6 +966,8 @@ async function renderAllocationDetails(aadhaarNumber, targetContainer = null) {
                 section.style.display = 'block';
                 section.innerHTML = targetContent;
             }
+
+            loadDistributorData();
 
         } else {
             showCustomAlert('Error: ' + (response?.message || 'Failed'), 'Error');

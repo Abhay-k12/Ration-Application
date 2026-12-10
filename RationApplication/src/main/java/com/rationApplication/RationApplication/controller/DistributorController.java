@@ -333,4 +333,20 @@ public class DistributorController {
             return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
+
+    @GetMapping("/getTodaySummary")
+    public ResponseEntity<Map<String, Object>> getTodaySummary(Authentication authentication) {
+        try {
+            String distributorUsername = authentication.getName();
+            log.info("[SUMMARY] Fetching today's summary for distributor: {}", distributorUsername);
+            Map<String, Object> summary = transactionService.getDistributorTodaySummary(distributorUsername);
+            return new ResponseEntity<>(summary, HttpStatus.OK);
+        } catch (Exception e) {
+            log.error("Error fetching distributor today summary: {}", e.getMessage(), e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "Error fetching today's summary");
+            return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
 }

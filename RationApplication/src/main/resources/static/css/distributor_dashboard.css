@@ -234,9 +234,20 @@ nav ul li a:hover {
 .shop-detail {
     display: flex;
     justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
     padding: 8px 0;
     border-bottom: 1px dashed rgba(255,255,255,0.1);
     font-size: 13px;
+}
+
+.shop-detail span {
+    white-space: nowrap;
+}
+
+.shop-detail strong {
+    text-align: right;
+    word-break: break-word;
 }
 
 .logout-btn {
