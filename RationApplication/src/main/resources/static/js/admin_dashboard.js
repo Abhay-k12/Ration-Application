@@ -88,6 +88,8 @@ function setupEventListeners() {
             }
                 } else if (moduleId === 'module4') {
                     loadSchemes();
+                } else if (moduleId === 'moduleChat') {
+                    if (typeof openChatModuleTab === 'function') openChatModuleTab();
                 }
             }
         });
@@ -111,9 +113,10 @@ function setupEventListeners() {
 
 async function loadAdminData() {
     try {
-        const username = typeof getUsername === 'function' ? getUsername() : sessionStorage.getItem('username');
+        let username = typeof getUsername === 'function' ? getUsername() : sessionStorage.getItem('username');
+        let fullName = typeof getFullName === 'function' ? getFullName() : sessionStorage.getItem('fullName');
         const email = typeof getUserEmail === 'function' ? getUserEmail() : sessionStorage.getItem('email');
-        const stateDistrictCode = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
+        let stateDistrictCode = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
 
         console.log('[DATA] Username:', username);
         console.log('[DATA] Email:', email);
@@ -123,9 +126,11 @@ async function loadAdminData() {
         const adminIdEl = document.getElementById('adminId');
         const adminLocationEl = document.getElementById('adminLocation');
 
+        const initialDisplayName = (fullName && fullName.trim()) ? fullName.trim() : (username || 'Admin');
+
         if (adminNameEl) {
-            adminNameEl.textContent = username || 'Admin';
-            console.log('[SIDEBAR] Updated admin name:', username);
+            adminNameEl.textContent = initialDisplayName;
+            console.log('[SIDEBAR] Updated admin name:', initialDisplayName);
         }
 
         if (adminIdEl) {
@@ -136,6 +141,27 @@ async function loadAdminData() {
         if (adminLocationEl) {
             adminLocationEl.textContent = stateDistrictCode || 'District';
             console.log('[SIDEBAR] Updated admin location:', stateDistrictCode);
+        }
+
+        try {
+            const profileResp = await apiRequest('/admin/profile', 'GET');
+            if (profileResp && profileResp.success) {
+                if (profileResp.username) {
+                    username = profileResp.username;
+                    try { sessionStorage.setItem('username', username); } catch (_) {}
+                    if (adminIdEl) adminIdEl.textContent = 'ADM/' + (username.substring(0, 3).toUpperCase() || 'UNK') + '/001';
+                }
+                const resolvedFullName = (profileResp.fullName && String(profileResp.fullName).trim()) ? String(profileResp.fullName).trim() : (username || 'Admin');
+                try { sessionStorage.setItem('fullName', resolvedFullName); } catch (_) {}
+                if (adminNameEl) adminNameEl.textContent = resolvedFullName;
+                if (profileResp.stateDistrictCode) {
+                    stateDistrictCode = profileResp.stateDistrictCode;
+                    try { sessionStorage.setItem('stateDistrictCode', stateDistrictCode); } catch (_) {}
+                    if (adminLocationEl) adminLocationEl.textContent = stateDistrictCode;
+                }
+            }
+        } catch (e) {
+            console.error('Failed to load admin profile:', e);
         }
 
         try {
@@ -153,6 +179,9 @@ async function loadAdminData() {
         console.log('[DATA] Admin data loaded successfully');
         loadComplaints();
         loadDistributors();
+        if (typeof initChatModule === 'function') {
+            initChatModule('chatModuleRoot');
+        }
     } catch (error) {
         console.error('[DATA] Error loading admin data:', error);
     }
