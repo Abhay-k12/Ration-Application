@@ -508,6 +508,9 @@ public class AdminController {
             }
             Map<String, Object> profile = new HashMap<>();
             profile.put("success", true);
+            profile.put("username", admin.getUsername());
+            profile.put("fullName", (admin.getFullName() != null && !admin.getFullName().isBlank()) ? admin.getFullName() : admin.getUsername());
+            profile.put("email", admin.getEmail() != null ? admin.getEmail() : "");
             profile.put("stateDistrictCode", admin.getStateDistrictCode());
             return new ResponseEntity<>(profile, HttpStatus.OK);
         } catch (Exception e) {
