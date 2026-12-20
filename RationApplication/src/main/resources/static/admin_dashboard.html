@@ -9,16 +9,17 @@
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon/fonts/remixicon.css">
     <link rel="stylesheet" href="css/admin_dashboard.css">
+    <link rel="stylesheet" href="css/chat_widget.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
     <header id="header">
         <div class="logo">
-            <div class="logo-icon"><i class="ri-government-line"></i></div>
+            <div class="logo-icon"><img src="images/ashoka-emblem.svg" alt="State Emblem of India"></div>
             <div class="logo-text">
                 <h1>Smart-Ration</h1>
-                <span>Govt of India · TPDS</span>
+                <span>Admin Dashboard</span>
             </div>
         </div>
         <nav>
@@ -65,10 +66,6 @@
 
         <!-- Main Content (70%) -->
         <main class="main-content">
-            <div class="dash-header">
-                <h2>Admin Dashboard</h2>
-            </div>
-
             <!-- Navigation Tabs -->
             <div class="nav-tabs">
                 <div class="nav-item active" data-module="module1"><i class="ri-file-copy-line"></i> Issue Ration Card
@@ -77,6 +74,7 @@
                 <div class="nav-item" data-module="module3"><i class="ri-customer-service-line"></i> Card Service</div>
                 <div class="nav-item" data-module="module4"><i class="ri-calendar-line"></i> Schemes</div>
                 <div class="nav-item" data-module="module5"><i class="ri-team-line"></i> Manage Users</div>
+                <div class="nav-item" data-module="moduleChat"><i class="ri-message-3-line"></i> Messages <span class="chat-nav-badge" id="chatNavUnreadBadge"></span></div>
             </div>
 
             <!-- MODULE 1: Issue New Ration Card -->
@@ -442,6 +440,11 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+
+            <!-- MODULE CHAT: Official Messaging -->
+            <div id="moduleChat" class="module">
+                <div id="chatModuleRoot"></div>
             </div>
         </main>
     </div>
@@ -871,6 +874,7 @@
 
 
     <script src="js/api_client.js"></script>
+    <script src="js/chat_widget.js"></script>
     <script src="js/admin_dashboard.js"></script>
 </body>
 

@@ -87,6 +87,7 @@ function setupEventListeners() {
 async function loadBeneficiaryData() {
     try {
         let username = typeof getUsername === 'function' ? getUsername() : sessionStorage.getItem('username');
+        let fullName = typeof getFullName === 'function' ? getFullName() : sessionStorage.getItem('fullName');
         let email = typeof getUserEmail === 'function' ? getUserEmail() : sessionStorage.getItem('email');
         let stateDistrictCode = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
 
@@ -99,7 +100,7 @@ async function loadBeneficiaryData() {
         const locationInfoEl = document.getElementById('locationInfo');
 
         if (beneficiaryNameEl) {
-            beneficiaryNameEl.textContent = username || 'Beneficiary';
+            beneficiaryNameEl.textContent = (fullName && fullName.trim()) ? fullName.trim() : (username || 'Beneficiary');
             console.log('[SIDEBAR] Updated beneficiary name:', username);
         }
 

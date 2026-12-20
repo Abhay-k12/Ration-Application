@@ -3,7 +3,7 @@ const API_BASE_URL = 'http://localhost:8081';
 // ===== SESSION MANAGEMENT (PER-TAB ISOLATION + ROLE-SCOPED BACKUP) =====
 const SESSION_DURATION_MS = 60 * 60 * 1000; // 1 hour in milliseconds
 const AUTH_STORAGE_PREFIX = 'smartRationSession_';
-const LEGACY_AUTH_KEYS = ['jwtToken', 'sessionExpiry', 'userRole', 'username', 'email', 'stateDistrictCode'];
+const LEGACY_AUTH_KEYS = ['jwtToken', 'sessionExpiry', 'userRole', 'username', 'fullName', 'email', 'stateDistrictCode'];
 
 function normalizeRoleName(role) {
     return String(role || '').replace(/^ROLE_/, '').toUpperCase().trim();
@@ -36,6 +36,7 @@ function writeTabSession(sessionObj) {
         if (sessionObj.sessionExpiry) sessionStorage.setItem('sessionExpiry', String(sessionObj.sessionExpiry));
         if (sessionObj.userRole) sessionStorage.setItem('userRole', normalizeRoleName(sessionObj.userRole));
         sessionStorage.setItem('username', sessionObj.username || '');
+        sessionStorage.setItem('fullName', sessionObj.fullName || '');
         sessionStorage.setItem('email', sessionObj.email || '');
         sessionStorage.setItem('stateDistrictCode', sessionObj.stateDistrictCode || '');
     } catch (_) {}
@@ -85,6 +86,7 @@ function updateSessionExpiry() {
                     sessionExpiry: expiryTime,
                     userRole: normalizeRoleName(role),
                     username: getTabSessionField('username') || '',
+                    fullName: getTabSessionField('fullName') || '',
                     email: getTabSessionField('email') || '',
                     stateDistrictCode: getTabSessionField('stateDistrictCode') || ''
                 });
@@ -157,7 +159,7 @@ function setAuthToken(token) {
     updateSessionExpiry();
 }
 
-function setAuthSession({ token, username, userRole, email = '', stateDistrictCode = '' }) {
+function setAuthSession({ token, username, fullName = '', userRole, email = '', stateDistrictCode = '' }) {
     clearLegacyLocalAuthKeys();
     const normalizedRole = normalizeRoleName(userRole);
     const expiryTime = Date.now() + SESSION_DURATION_MS;
@@ -166,6 +168,7 @@ function setAuthSession({ token, username, userRole, email = '', stateDistrictCo
         sessionExpiry: expiryTime,
         userRole: normalizedRole,
         username: username || '',
+        fullName: fullName || '',
         email: email || '',
         stateDistrictCode: stateDistrictCode || ''
     };
@@ -179,6 +182,7 @@ function removeAuthToken(expectedRole = null) {
         'sessionExpiry',
         'userRole',
         'username',
+        'fullName',
         'email',
         'stateDistrictCode',
         'currentCardNumber',
@@ -462,6 +466,10 @@ function getUserRole() {
 
 function getUsername() {
     return getTabSessionField('username');
+}
+
+function getFullName() {
+    return getTabSessionField('fullName');
 }
 
 function getUserEmail() {

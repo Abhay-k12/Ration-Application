@@ -252,6 +252,7 @@
         }
 
         const usernameVal = response.username || username;
+        const fullNameVal = response.fullName || "";
         const emailVal = response.email || "";
         const sdcVal = response.stateDistrictCode || "";
 
@@ -259,6 +260,7 @@
           setAuthSession({
             token: response.token,
             username: usernameVal,
+            fullName: fullNameVal,
             userRole: targetRole,
             email: emailVal,
             stateDistrictCode: sdcVal,
@@ -267,6 +269,7 @@
           setAuthToken(response.token);
           try {
             sessionStorage.setItem("username", usernameVal);
+            sessionStorage.setItem("fullName", fullNameVal);
             sessionStorage.setItem("userRole", targetRole);
             sessionStorage.setItem("email", emailVal);
             sessionStorage.setItem("stateDistrictCode", sdcVal);
@@ -275,7 +278,7 @@
 
         showSuccess(
           "Login successful! Welcome, " +
-            (response.username || "User") +
+            (fullNameVal || response.username || "User") +
             ". Redirecting..."
         );
 

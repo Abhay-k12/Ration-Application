@@ -92,6 +92,8 @@ function setupEventListeners() {
                 loadComplaints();
             } else if (moduleId === 'module5') {
                 loadSchemes();
+            } else if (moduleId === 'moduleChat') {
+                if (typeof openChatModuleTab === 'function') openChatModuleTab();
             }
         });
     });
@@ -124,6 +126,8 @@ async function loadDistributorData() {
     try {
         // Get user data from per-tab sessionStorage
         let username = (typeof getUsername === 'function' ? getUsername() : sessionStorage.getItem('username')) || 'Distributor';
+        let fullName = (typeof getFullName === 'function' ? getFullName() : sessionStorage.getItem('fullName')) || '';
+        const initialDisplayName = (fullName && fullName.trim()) ? fullName.trim() : username;
 
         // Update sidebar profile card
         const distributorNameEl = document.getElementById('distributorName');
@@ -132,8 +136,8 @@ async function loadDistributorData() {
         const shopNameEl = document.getElementById('shopName');
 
         if (distributorNameEl) {
-            distributorNameEl.textContent = username;
-            console.log('[SIDEBAR] Updated distributor name:', username);
+            distributorNameEl.textContent = initialDisplayName;
+            console.log('[SIDEBAR] Updated distributor name:', initialDisplayName);
         }
 
         if (distIdEl) {
@@ -165,10 +169,12 @@ async function loadDistributorData() {
             if (summary.distributorUsername) {
                 username = summary.distributorUsername;
                 try { sessionStorage.setItem('username', username); } catch (_) {}
-                if (distributorNameEl) distributorNameEl.textContent = username;
                 if (distIdEl) distIdEl.textContent = 'DIST/' + (username.substring(0, 3).toUpperCase() || 'UNK') + '/001';
                 if (shopNameEl) shopNameEl.textContent = 'FPS Shop - ' + username;
             }
+            const resolvedFullName = (summary.fullName && String(summary.fullName).trim()) ? String(summary.fullName).trim() : (fullName || username);
+            try { sessionStorage.setItem('fullName', resolvedFullName); } catch (_) {}
+            if (distributorNameEl) distributorNameEl.textContent = resolvedFullName;
             if (summary.stateDistrictCode) {
                 try { sessionStorage.setItem('stateDistrictCode', summary.stateDistrictCode); } catch (_) {}
                 if (shopLocationEl) shopLocationEl.textContent = `District: ${summary.stateDistrictCode}`;
@@ -224,6 +230,9 @@ async function loadDistributorData() {
         }
 
         console.log('[DATA] Distributor data loaded successfully');
+        if (typeof initChatModule === 'function') {
+            initChatModule('chatModuleRoot');
+        }
     } catch (error) {
         console.error('[DATA] Error loading distributor data:', error);
     }
