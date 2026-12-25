@@ -214,6 +214,82 @@ classDiagram
 
 ---
 
+---
+
+## 🖥️ Application Screenshots & UI Preview
+
+Explore the Smart Ration Distribution System through the screenshots below. Each image highlights a different page or role-based feature of the application.
+
+> **Note:** Screenshots are stored in `RationApplication/src/main/resources/static/screenshots/`.
+
+### 🏠 Home Page
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/home_page.png" alt="Smart Ration Distribution System home page" width="90%"/>
+</p>
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/home_page2.png" alt="Home page preview 2" width="90%"/>
+</p>
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/home_page3.png" alt="Home page preview 3" width="90%"/>
+</p>
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/home_page4.png" alt="Home page preview 4" width="90%"/>
+</p>
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/homr_page5.png" alt="Home page preview 5" width="90%"/>
+</p>
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/homr_page6.png" alt="Home page preview 6" width="90%"/>
+</p>
+
+### 🔐 Login & Authentication
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/login_page.png" alt="Application login page" width="90%"/>
+</p>
+
+### 👤 Beneficiary Dashboard
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/beneficiray_dashboard.png" alt="Beneficiary dashboard" width="90%"/>
+</p>
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/beneficiary_dashboard_QR.png" alt="Beneficiary dashboard QR code feature" width="90%"/>
+</p>
+
+### 🚚 Distributor Dashboard
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/distributor_dashboard.png" alt="Distributor dashboard" width="90%"/>
+</p>
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/distributor_dashboard_ration_allocation_feature.png" alt="Distributor ration allocation feature" width="90%"/>
+</p>
+
+### 🛡️ Admin Dashboard
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/admin_dashboard_card_service.png" alt="Admin dashboard card service" width="90%"/>
+</p>
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/admin_dashboard_chat_functionality.png" alt="Admin dashboard chat functionality" width="90%"/>
+</p>
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/admin_dashboard_distributor_analytics.png" alt="Admin dashboard distributor analytics" width="90%"/>
+</p>
+
+---
+
 ## 🛠️ Tech Stack
 
 <div align="center">
@@ -296,6 +372,7 @@ RationApplication/
 │           └── 📁 static/                              # Frontend Assets
 │               ├── 📁 css/                             # Stylesheets
 │               ├── 📁 js/                              # Client-side logic & API integration
+│               ├── 📁 screenshots/                     # Application UI screenshots for README
 │               ├── 📄 index.html                       # Landing Page
 │               ├── 📄 login_page.html                  # Authentication Interface
 │               ├── 📄 admin_dashboard.html             # Admin Portal
