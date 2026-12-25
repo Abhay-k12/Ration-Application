@@ -9,13 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="#-application-screenshots--ui-preview">🖼️ Explore the UI</a> •
-  <a href="#-key-features">✨ Features</a> •
-  <a href="#-system-architecture">🏗️ Architecture</a> •
-  <a href="#-quick-start-guide">🚀 Get Started</a>
-</p>
-
-<p align="center">
   <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&pause=1100&color=27AE80&center=true&vCenter=true&width=720&lines=Secure+Ration+Distribution;OTP+%2B+Face+Verification;Transparent+Digital+Allocation;Technology+for+Food+Security" alt="Project highlights"/>
 </p>
 
@@ -30,7 +23,6 @@
   <img src="https://img.shields.io/badge/JWT-black?style=for-the-badge&logo=JSON%20web%20tokens"/>
 </p>
 
-<br>
 
 ---
 
