@@ -132,6 +132,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers(HttpMethod.PUT, "/scheme/update/**").hasRole("ADMIN")
                 .antMatchers(HttpMethod.DELETE, "/scheme/delete/**").hasRole("ADMIN")
 
+                // CHAT ENDPOINTS - Require ADMIN or DISTRIBUTOR role
+                .antMatchers("/chat/**").hasAnyRole("ADMIN", "DISTRIBUTOR")
+
                 // ALL OTHER REQUESTS - Require authentication
                 .anyRequest().authenticated()
                 .and()

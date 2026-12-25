@@ -308,6 +308,20 @@ public class AdminController {
         }
     }
 
+    @GetMapping("/getDistributorAnalytics/{distributorUsername}")
+    public ResponseEntity<?> getDistributorAnalytics(@PathVariable String distributorUsername) {
+        try {
+            Map<String, Object> analytics = transactionService.getDistributorAnalytics(distributorUsername);
+            return new ResponseEntity<>(analytics, HttpStatus.OK);
+        } catch (Exception e) {
+            log.error("Error fetching analytics for distributor {}: {}", distributorUsername, e.getMessage());
+            Map<String, Object> err = new HashMap<>();
+            err.put("success", false);
+            err.put("message", "Error fetching analytics: " + e.getMessage());
+            return new ResponseEntity<>(err, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
     @GetMapping("/getDashboardStats")
     public ResponseEntity<?> getDashboardStats(Authentication authentication) {
         try {
@@ -494,6 +508,9 @@ public class AdminController {
             }
             Map<String, Object> profile = new HashMap<>();
             profile.put("success", true);
+            profile.put("username", admin.getUsername());
+            profile.put("fullName", (admin.getFullName() != null && !admin.getFullName().isBlank()) ? admin.getFullName() : admin.getUsername());
+            profile.put("email", admin.getEmail() != null ? admin.getEmail() : "");
             profile.put("stateDistrictCode", admin.getStateDistrictCode());
             return new ResponseEntity<>(profile, HttpStatus.OK);
         } catch (Exception e) {

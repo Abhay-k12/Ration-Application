@@ -3,21 +3,22 @@ package com.rationApplication.RationApplication.service;
 import com.rationApplication.RationApplication.entity.Beneficiary;
 import com.rationApplication.RationApplication.entity.Scheme;
 import com.rationApplication.RationApplication.entity.Transaction;
+import com.rationApplication.RationApplication.entity.User;
 import com.rationApplication.RationApplication.enums.SchemeType;
 import com.rationApplication.RationApplication.enums.Status;
 import com.rationApplication.RationApplication.repository.BeneficiaryRepository;
 import com.rationApplication.RationApplication.repository.SchemeRepository;
 import com.rationApplication.RationApplication.repository.TransactionRepository;
+import com.rationApplication.RationApplication.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @Slf4j
@@ -31,6 +32,9 @@ public class TransactionService {
 
     @Autowired
     private SchemeRepository schemeRepository;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Autowired
     private EmailService emailService;
@@ -398,6 +402,383 @@ public class TransactionService {
             log.error("Error counting transactions: {}", e.getMessage());
             return 0;
         }
+    }
+
+    /**
+     * Computes live operational metrics for the distributor sidebar summary:
+     * today's/monthly/all-time served counts & ration weights, pending monthly verifications,
+     * and remaining monthly district commodity quota based on active schemes and unclaimed beneficiaries.
+     */
+    public Map<String, Object> getDistributorTodaySummary(String distributorUsername) {
+        Map<String, Object> summary = new HashMap<>();
+
+        User distributor = userRepository.findByUsername(distributorUsername);
+        String stateDistrictCode = distributor != null ? distributor.getStateDistrictCode() : null;
+
+        List<Transaction> distributorTransactions = transactionRepository.findByDistributorUsername(distributorUsername);
+        if (distributorTransactions == null) {
+            distributorTransactions = Collections.emptyList();
+        }
+
+        LocalDate today = LocalDate.now();
+        YearMonth currentMonth = YearMonth.now();
+
+        Set<String> todayBeneficiaries = new HashSet<>();
+        Set<String> monthBeneficiaries = new HashSet<>();
+        Set<String> totalBeneficiaries = new HashSet<>();
+        double todayRationKg = 0.0;
+        double monthRationKg = 0.0;
+        double totalRationKg = 0.0;
+
+        for (Transaction tx : distributorTransactions) {
+            if (tx == null) continue;
+
+            double txWeight = sumWeights(tx.getSuppliesWeight());
+            totalRationKg += txWeight;
+            if (tx.getBeneficiaryUsername() != null) {
+                totalBeneficiaries.add(tx.getBeneficiaryUsername());
+            }
+
+            if (tx.getDateOfTransaction() != null) {
+                LocalDate txDate = tx.getDateOfTransaction().toLocalDate();
+                YearMonth txMonth = YearMonth.from(tx.getDateOfTransaction());
+
+                if (txDate.isEqual(today)) {
+                    todayRationKg += txWeight;
+                    if (tx.getBeneficiaryUsername() != null) {
+                        todayBeneficiaries.add(tx.getBeneficiaryUsername());
+                    }
+                }
+                if (txMonth.equals(currentMonth)) {
+                    monthRationKg += txWeight;
+                    if (tx.getBeneficiaryUsername() != null) {
+                        monthBeneficiaries.add(tx.getBeneficiaryUsername());
+                    }
+                }
+            }
+        }
+
+        int pendingMonthlyClaims = 0;
+        int unverifiedCount = 0;
+        int totalDistrictBeneficiaries = 0;
+        Map<String, Double> remainingStockMap = new LinkedHashMap<>();
+
+        if (stateDistrictCode != null && !stateDistrictCode.isEmpty()) {
+            List<Beneficiary> districtBeneficiaries = beneficiaryRepository.findByStateDistrictCode(stateDistrictCode);
+            if (districtBeneficiaries == null) {
+                districtBeneficiaries = Collections.emptyList();
+            }
+            totalDistrictBeneficiaries = districtBeneficiaries.size();
+
+            List<Scheme> districtSchemes = schemeRepository.findByStateDistrictCode(stateDistrictCode);
+            if (districtSchemes == null) {
+                districtSchemes = Collections.emptyList();
+            }
+
+            Map<SchemeType, Scheme> schemeByType = new HashMap<>();
+            for (Scheme s : districtSchemes) {
+                if (s != null && s.getSchemeType() != null) {
+                    schemeByType.put(s.getSchemeType(), s);
+                    if (s.getSchemeType() != SchemeType.OTHERS && s.getSuppliesName() != null) {
+                        for (String name : s.getSuppliesName()) {
+                            if (name != null && !name.isBlank()) {
+                                remainingStockMap.putIfAbsent(name, 0.0);
+                            }
+                        }
+                    }
+                }
+            }
+            if (remainingStockMap.isEmpty()) {
+                for (Scheme s : districtSchemes) {
+                    if (s != null && s.getSuppliesName() != null) {
+                        for (String name : s.getSuppliesName()) {
+                            if (name != null && !name.isBlank()) {
+                                remainingStockMap.putIfAbsent(name, 0.0);
+                            }
+                        }
+                    }
+                }
+            }
+
+            Set<String> claimedThisMonth = new HashSet<>(monthBeneficiaries);
+            for (Beneficiary b : districtBeneficiaries) {
+                if (b != null && hasClaimedInMonth(b, currentMonth)) {
+                    claimedThisMonth.add(b.getUsername());
+                }
+            }
+
+            for (Beneficiary b : districtBeneficiaries) {
+                if (b == null) continue;
+                if (!b.isUserActive()) {
+                    unverifiedCount++;
+                    continue;
+                }
+                if (claimedThisMonth.contains(b.getUsername())) {
+                    continue;
+                }
+
+                pendingMonthlyClaims++;
+                accumulateBeneficiaryEntitlement(b, schemeByType, remainingStockMap);
+            }
+        }
+
+        Map<String, Double> roundedStock = new LinkedHashMap<>();
+        for (Map.Entry<String, Double> entry : remainingStockMap.entrySet()) {
+            roundedStock.put(entry.getKey(), roundTwoDecimals(entry.getValue()));
+        }
+
+        String stockAvailableText = formatStockSummary(roundedStock, true);
+        String stockAvailableFullText = formatStockSummary(roundedStock, false);
+
+        long regionDistributors = 0L;
+        if (stateDistrictCode != null && !stateDistrictCode.isBlank()) {
+            regionDistributors = userRepository.countByRolesContainsAndStateDistrictCode("DISTRIBUTOR", stateDistrictCode);
+        }
+
+        String fullName = (distributor != null && distributor.getFullName() != null && !distributor.getFullName().isBlank())
+                ? distributor.getFullName()
+                : distributorUsername;
+
+        summary.put("success", true);
+        summary.put("distributorUsername", distributorUsername);
+        summary.put("fullName", fullName);
+        summary.put("stateDistrictCode", stateDistrictCode != null ? stateDistrictCode : "");
+        summary.put("todayBeneficiariesServed", todayBeneficiaries.size());
+        summary.put("monthBeneficiariesServed", monthBeneficiaries.size());
+        summary.put("totalBeneficiariesServed", totalBeneficiaries.size());
+        summary.put("todayRationDistributed", roundTwoDecimals(todayRationKg));
+        summary.put("monthRationDistributed", roundTwoDecimals(monthRationKg));
+        summary.put("totalRationDistributed", roundTwoDecimals(totalRationKg));
+        summary.put("regionDistributors", regionDistributors);
+        summary.put("pendingVerifications", pendingMonthlyClaims + unverifiedCount);
+        summary.put("pendingMonthlyClaims", pendingMonthlyClaims);
+        summary.put("unverifiedBeneficiaries", unverifiedCount);
+        summary.put("totalDistrictBeneficiaries", totalDistrictBeneficiaries);
+        summary.put("remainingStock", roundedStock);
+        summary.put("stockAvailableText", stockAvailableText);
+        summary.put("stockAvailableFullText", stockAvailableFullText);
+
+        return summary;
+    }
+
+    private double sumWeights(List<Float> weights) {
+        if (weights == null) return 0.0;
+        double sum = 0.0;
+        for (Float w : weights) {
+            if (w != null) sum += w;
+        }
+        return sum;
+    }
+
+    private boolean hasClaimedInMonth(Beneficiary beneficiary, YearMonth month) {
+        if (beneficiary.getTransactions() == null) return false;
+        for (Transaction tx : beneficiary.getTransactions()) {
+            if (tx != null && tx.getDateOfTransaction() != null
+                    && YearMonth.from(tx.getDateOfTransaction()).equals(month)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void accumulateBeneficiaryEntitlement(Beneficiary beneficiary,
+                                                  Map<SchemeType, Scheme> schemeByType,
+                                                  Map<String, Double> stockMap) {
+        if (beneficiary.getMembers() == null || beneficiary.getMembers().isEmpty()) {
+            return;
+        }
+        int adultCount = 0;
+        int childCount = 0;
+        for (com.rationApplication.RationApplication.entity.Aadhaar member : beneficiary.getMembers()) {
+            if (member == null) continue;
+            if (calculateAge(member.getDateOfBirth()) < 5) {
+                childCount++;
+            } else {
+                adultCount++;
+            }
+        }
+
+        if (childCount > 0) {
+            addSchemeSupplies(schemeByType.get(SchemeType.CHILD_SCHEME), childCount, stockMap);
+        }
+        if (adultCount > 0) {
+            SchemeType adultType = determineSchemeByIncome(beneficiary.getAnnualIncome());
+            addSchemeSupplies(schemeByType.get(adultType), adultCount, stockMap);
+        }
+    }
+
+    private void addSchemeSupplies(Scheme scheme, int memberCount, Map<String, Double> stockMap) {
+        if (scheme == null || scheme.getSuppliesName() == null || scheme.getSupplyPerPerson() == null) {
+            return;
+        }
+        int count = Math.min(scheme.getSuppliesName().size(), scheme.getSupplyPerPerson().size());
+        for (int i = 0; i < count; i++) {
+            String supplyName = scheme.getSuppliesName().get(i);
+            Float perPerson = scheme.getSupplyPerPerson().get(i);
+            if (supplyName == null || supplyName.isBlank() || perPerson == null) continue;
+            stockMap.put(supplyName, stockMap.getOrDefault(supplyName, 0.0) + (perPerson * memberCount));
+        }
+    }
+
+    private double roundTwoDecimals(double val) {
+        return Math.round(val * 100.0) / 100.0;
+    }
+
+    private String formatWeight(double kg) {
+        double rounded = roundTwoDecimals(kg);
+        if (Math.abs(rounded - Math.rint(rounded)) < 1e-6) {
+            return String.valueOf((long) Math.rint(rounded));
+        }
+        return String.format(Locale.US, "%.2f", rounded).replaceAll("0+$", "").replaceAll("\\.$", "");
+    }
+
+    private String formatStockSummary(Map<String, Double> stockMap, boolean compact) {
+        if (stockMap == null || stockMap.isEmpty()) {
+            return "No active stock";
+        }
+        List<Map.Entry<String, Double>> entries = new ArrayList<>(stockMap.entrySet());
+        if (compact && entries.size() > 2) {
+            entries.sort((a, b) -> Double.compare(b.getValue() > 0 ? 1 : 0, a.getValue() > 0 ? 1 : 0));
+        }
+
+        int limit = compact ? Math.min(2, entries.size()) : entries.size();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < limit; i++) {
+            if (i > 0) sb.append(", ");
+            Map.Entry<String, Double> e = entries.get(i);
+            sb.append(e.getKey()).append(" ").append(formatWeight(e.getValue())).append("kg");
+        }
+        if (compact && entries.size() > 2) {
+            sb.append(" +").append(entries.size() - 2);
+        }
+        return sb.toString();
+    }
+
+
+    public Map<String, Object> getDistributorAnalytics(String distributorUsername) {
+        Map<String, Object> analytics = new HashMap<>();
+        List<Transaction> transactions = transactionRepository.findByDistributorUsername(distributorUsername);
+        if (transactions == null) {
+            transactions = new ArrayList<>();
+        }
+
+        int totalTransactions = transactions.size();
+        Set<String> uniqueBeneficiaries = new HashSet<>();
+        double totalRevenue = 0.0;
+        double totalQuantity = 0.0;
+        int faceCount = 0;
+        int otpCount = 0;
+
+        // Commodity breakdown: name -> {totalWeight, totalRevenue, count}
+        Map<String, Map<String, Object>> commodityMap = new LinkedHashMap<>();
+
+        // Scheme breakdown: schemeType -> count
+        Map<String, Integer> schemeCountMap = new LinkedHashMap<>();
+        Map<String, String> schemeNameMap = new HashMap<>();
+
+        for (Transaction tx : transactions) {
+            if (tx.getBeneficiaryUsername() != null && !tx.getBeneficiaryUsername().isEmpty()) {
+                uniqueBeneficiaries.add(tx.getBeneficiaryUsername());
+            }
+
+            // Verification method
+            String vMethod = tx.getVerificationMethod();
+            if (vMethod != null && (vMethod.equalsIgnoreCase("Face Verification") || vMethod.equalsIgnoreCase("FACE") || tx.isFaceVerified())) {
+                faceCount++;
+            } else {
+                otpCount++;
+            }
+
+            // Scheme tracking
+            String sType = tx.getSchemeType();
+            String sName = tx.getSchemeName();
+            if (sType == null || sType.isEmpty()) {
+                try {
+                    Beneficiary ben = beneficiaryRepository.findByUsername(tx.getBeneficiaryUsername());
+                    if (ben != null && ben.getAnnualIncome() > 0) {
+                        SchemeType resolved = determineSchemeByIncome(ben.getAnnualIncome());
+                        sType = resolved != null ? resolved.name() : "INCOME_BASED";
+                        sName = sType + " Quota Scheme";
+                    } else {
+                        sType = "STANDARD";
+                        sName = "Standard TPDS Subsidized Quota";
+                    }
+                } catch (Exception e) {
+                    sType = "STANDARD";
+                    sName = "Standard Subsidized Scheme";
+                }
+            }
+            if (sName == null || sName.isEmpty()) {
+                sName = sType + " Ration Scheme";
+            }
+            schemeCountMap.put(sType, schemeCountMap.getOrDefault(sType, 0) + 1);
+            schemeNameMap.putIfAbsent(sType, sName);
+
+            // Supplies breakdown
+            List<String> names = tx.getSuppliesName();
+            List<Float> weights = tx.getSuppliesWeight();
+            List<Float> costs = tx.getCostPerSupplies();
+
+            if (names != null && !names.isEmpty()) {
+                for (int i = 0; i < names.size(); i++) {
+                    String cName = names.get(i);
+                    float weight = (weights != null && i < weights.size() && weights.get(i) != null) ? weights.get(i) : 0f;
+                    float cost = (costs != null && i < costs.size() && costs.get(i) != null) ? costs.get(i) : 0f;
+
+                    totalQuantity += weight;
+                    totalRevenue += cost;
+
+                    Map<String, Object> cData = commodityMap.computeIfAbsent(cName, k -> {
+                        Map<String, Object> map = new HashMap<>();
+                        map.put("name", k);
+                        map.put("totalWeight", 0.0);
+                        map.put("totalRevenue", 0.0);
+                        map.put("allocationCount", 0);
+                        return map;
+                    });
+
+                    cData.put("totalWeight", ((Double) cData.get("totalWeight")) + weight);
+                    cData.put("totalRevenue", ((Double) cData.get("totalRevenue")) + cost);
+                    cData.put("allocationCount", ((Integer) cData.get("allocationCount")) + 1);
+                }
+            }
+        }
+
+        // Format commodities list with avgRate
+        List<Map<String, Object>> commodityList = new ArrayList<>();
+        for (Map<String, Object> item : commodityMap.values()) {
+            double w = (Double) item.get("totalWeight");
+            double r = (Double) item.get("totalRevenue");
+            double avgRate = w > 0 ? (r / w) : 0.0;
+            item.put("avgRate", Math.round(avgRate * 100.0) / 100.0);
+            item.put("totalWeight", Math.round(w * 100.0) / 100.0);
+            item.put("totalRevenue", Math.round(r * 100.0) / 100.0);
+            commodityList.add(item);
+        }
+
+        // Format schemes list
+        List<Map<String, Object>> schemeList = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : schemeCountMap.entrySet()) {
+            Map<String, Object> sMap = new HashMap<>();
+            sMap.put("schemeType", entry.getKey());
+            sMap.put("schemeName", schemeNameMap.getOrDefault(entry.getKey(), entry.getKey()));
+            sMap.put("count", entry.getValue());
+            double pct = totalTransactions > 0 ? ((double) entry.getValue() * 100.0 / totalTransactions) : 0.0;
+            sMap.put("percentage", Math.round(pct * 10.0) / 10.0);
+            schemeList.add(sMap);
+        }
+
+        analytics.put("distributorUsername", distributorUsername);
+        analytics.put("totalBeneficiariesServed", uniqueBeneficiaries.size());
+        analytics.put("totalTransactions", totalTransactions);
+        analytics.put("totalRevenue", Math.round(totalRevenue * 100.0) / 100.0);
+        analytics.put("totalQuantityDistributed", Math.round(totalQuantity * 100.0) / 100.0);
+        analytics.put("commodities", commodityList);
+        analytics.put("schemes", schemeList);
+        analytics.put("faceVerifications", faceCount);
+        analytics.put("otpVerifications", otpCount);
+
+        return analytics;
     }
 
     // RESULT CLASS

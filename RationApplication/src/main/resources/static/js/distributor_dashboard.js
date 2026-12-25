@@ -19,8 +19,13 @@ if (!window.getAuthToken || !window.login) {
     window.location.href = '/login_page.html';
 }
 
-const token = typeof getAuthToken === 'function' ? getAuthToken() : (sessionStorage.getItem('jwtToken') || localStorage.getItem('jwtToken'));
-const userRole = typeof getUserRole === 'function' ? getUserRole() : (sessionStorage.getItem('userRole') || localStorage.getItem('userRole'));
+if (typeof ensureRoleSession === 'function' && !ensureRoleSession('DISTRIBUTOR')) {
+    console.log('[AUTH] No valid DISTRIBUTOR session, redirecting');
+    window.location.href = '/login_page.html';
+}
+
+const token = typeof getAuthToken === 'function' ? getAuthToken() : sessionStorage.getItem('jwtToken');
+const userRole = typeof getUserRole === 'function' ? getUserRole() : sessionStorage.getItem('userRole');
 
 if (!token || userRole !== 'DISTRIBUTOR') {
     console.log('[AUTH] Not authorized as DISTRIBUTOR, redirecting');
@@ -29,15 +34,21 @@ if (!token || userRole !== 'DISTRIBUTOR') {
 
 // Check authentication on page load
 window.addEventListener('load', () => {
-    if (typeof isSessionValid === 'function' && !isSessionValid()) {
-        console.log('[AUTH] Distributor session duration expired (1 hr)');
-        removeAuthToken();
+    if (typeof ensureRoleSession === 'function' && !ensureRoleSession('DISTRIBUTOR')) {
+        console.log('[AUTH] No valid DISTRIBUTOR session on load, redirecting');
         window.location.href = '/login_page.html';
         return;
     }
 
-    const token = typeof getAuthToken === 'function' ? getAuthToken() : (sessionStorage.getItem('jwtToken') || localStorage.getItem('jwtToken'));
-    const userRole = typeof getUserRole === 'function' ? getUserRole() : (sessionStorage.getItem('userRole') || localStorage.getItem('userRole'));
+    if (typeof isSessionValid === 'function' && !isSessionValid()) {
+        console.log('[AUTH] Distributor session duration expired (1 hr)');
+        removeAuthToken('DISTRIBUTOR');
+        window.location.href = '/login_page.html';
+        return;
+    }
+
+    const token = typeof getAuthToken === 'function' ? getAuthToken() : sessionStorage.getItem('jwtToken');
+    const userRole = typeof getUserRole === 'function' ? getUserRole() : sessionStorage.getItem('userRole');
 
     console.log('[AUTH] Token present:', token ? true : false);
     console.log('[AUTH] User role:', userRole);
@@ -81,6 +92,8 @@ function setupEventListeners() {
                 loadComplaints();
             } else if (moduleId === 'module5') {
                 loadSchemes();
+            } else if (moduleId === 'moduleChat') {
+                if (typeof openChatModuleTab === 'function') openChatModuleTab();
             }
         });
     });
@@ -111,8 +124,10 @@ function setupEventListeners() {
 
 async function loadDistributorData() {
     try {
-        // Get user data from localStorage
-        const username = localStorage.getItem('username') || 'Distributor';
+        // Get user data from per-tab sessionStorage
+        let username = (typeof getUsername === 'function' ? getUsername() : sessionStorage.getItem('username')) || 'Distributor';
+        let fullName = (typeof getFullName === 'function' ? getFullName() : sessionStorage.getItem('fullName')) || '';
+        const initialDisplayName = (fullName && fullName.trim()) ? fullName.trim() : username;
 
         // Update sidebar profile card
         const distributorNameEl = document.getElementById('distributorName');
@@ -121,8 +136,8 @@ async function loadDistributorData() {
         const shopNameEl = document.getElementById('shopName');
 
         if (distributorNameEl) {
-            distributorNameEl.textContent = username;
-            console.log('[SIDEBAR] Updated distributor name:', username);
+            distributorNameEl.textContent = initialDisplayName;
+            console.log('[SIDEBAR] Updated distributor name:', initialDisplayName);
         }
 
         if (distIdEl) {
@@ -131,7 +146,8 @@ async function loadDistributorData() {
         }
 
         if (shopLocationEl) {
-            shopLocationEl.textContent = 'Allocated District';
+            const district = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
+            shopLocationEl.textContent = district ? `District: ${district}` : 'Allocated District';
             console.log('[SIDEBAR] Updated shop location');
         }
 
@@ -140,18 +156,83 @@ async function loadDistributorData() {
             console.log('[SIDEBAR] Updated shop name');
         }
 
-        // Load today's summary
+        // Load today's summary from backend
         const beneficiariesServedEl = document.getElementById('beneficiariesServed');
         const rationDistributedEl = document.getElementById('rationDistributed');
-        const pendingVerificationsEl = document.getElementById('pendingVerifications');
-        const stockAvailableEl = document.getElementById('stockAvailable');
+        const regionDistributorsEl = document.getElementById('regionDistributors');
 
-        if (beneficiariesServedEl) beneficiariesServedEl.textContent = '0';
-        if (rationDistributedEl) rationDistributedEl.textContent = '0 kg';
-        if (pendingVerificationsEl) pendingVerificationsEl.textContent = '0';
-        if (stockAvailableEl) stockAvailableEl.textContent = 'Wheat 0kg';
+        const summary = typeof getDistributorTodaySummary === 'function'
+            ? await getDistributorTodaySummary()
+            : null;
+
+        if (summary && summary.success) {
+            if (summary.distributorUsername) {
+                username = summary.distributorUsername;
+                try { sessionStorage.setItem('username', username); } catch (_) {}
+                if (distIdEl) distIdEl.textContent = 'DIST/' + (username.substring(0, 3).toUpperCase() || 'UNK') + '/001';
+                if (shopNameEl) shopNameEl.textContent = 'FPS Shop - ' + username;
+            }
+            const resolvedFullName = (summary.fullName && String(summary.fullName).trim()) ? String(summary.fullName).trim() : (fullName || username);
+            try { sessionStorage.setItem('fullName', resolvedFullName); } catch (_) {}
+            if (distributorNameEl) distributorNameEl.textContent = resolvedFullName;
+            if (summary.stateDistrictCode) {
+                try { sessionStorage.setItem('stateDistrictCode', summary.stateDistrictCode); } catch (_) {}
+                if (shopLocationEl) shopLocationEl.textContent = `District: ${summary.stateDistrictCode}`;
+            }
+
+            const formatWeight = (val) => Number(Number(val || 0).toFixed(2)).toString();
+
+            if (beneficiariesServedEl) {
+                const todayCount = summary.todayBeneficiariesServed || 0;
+                const monthCount = summary.monthBeneficiariesServed || 0;
+                const totalCount = summary.totalBeneficiariesServed || 0;
+
+                if (todayCount > 0) {
+                    beneficiariesServedEl.textContent = String(todayCount);
+                } else if (monthCount > 0) {
+                    beneficiariesServedEl.textContent = `${monthCount} mo`;
+                } else if (totalCount > 0) {
+                    beneficiariesServedEl.textContent = `${totalCount} total`;
+                } else {
+                    beneficiariesServedEl.textContent = '0';
+                }
+                beneficiariesServedEl.title = `Today: ${todayCount} | This Month: ${monthCount} | All Time: ${totalCount}`;
+            }
+
+            if (rationDistributedEl) {
+                const todayKg = Number(summary.todayRationDistributed || 0);
+                const monthKg = Number(summary.monthRationDistributed || 0);
+                const totalKg = Number(summary.totalRationDistributed || 0);
+
+                if (todayKg > 0) {
+                    rationDistributedEl.textContent = `${formatWeight(todayKg)} kg`;
+                } else if (monthKg > 0) {
+                    rationDistributedEl.textContent = `${formatWeight(monthKg)} kg`;
+                } else if (totalKg > 0) {
+                    rationDistributedEl.textContent = `${formatWeight(totalKg)} kg total`;
+                } else {
+                    rationDistributedEl.textContent = '0 kg';
+                }
+                rationDistributedEl.title = `Today: ${formatWeight(todayKg)} kg | This Month: ${formatWeight(monthKg)} kg | All Time: ${formatWeight(totalKg)} kg`;
+            }
+
+            if (regionDistributorsEl) {
+                const count = summary.regionDistributors ?? 0;
+                regionDistributorsEl.textContent = String(count);
+                regionDistributorsEl.title = summary.stateDistrictCode
+                    ? `Distributors in region ${summary.stateDistrictCode}: ${count}`
+                    : `Distributors in region: ${count}`;
+            }
+        } else {
+            if (beneficiariesServedEl) beneficiariesServedEl.textContent = '0';
+            if (rationDistributedEl) rationDistributedEl.textContent = '0 kg';
+            if (regionDistributorsEl) regionDistributorsEl.textContent = '0';
+        }
 
         console.log('[DATA] Distributor data loaded successfully');
+        if (typeof initChatModule === 'function') {
+            initChatModule('chatModuleRoot');
+        }
     } catch (error) {
         console.error('[DATA] Error loading distributor data:', error);
     }
@@ -304,7 +385,7 @@ async function handleRegistration(e) {
             email,
             annualIncome,
             members: familyMembers,
-            stateDistrictCode: localStorage.getItem('stateDistrictCode') || 'UP-01',
+            stateDistrictCode: (typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode')) || 'UP-01',
             roles: ['BENEFICIARY']  // NEW - Add roles
         });
 
@@ -322,6 +403,7 @@ async function handleRegistration(e) {
             document.getElementById('registrationForm').reset();
             memberCount = 1;
             initializeFamilyForm();
+            loadDistributorData();
         } else {
             console.log('[REGISTER] Registration failed:', response?.message);
             showCustomAlert('Error: ' + (response?.message || 'Registration failed'), 'Error');
@@ -457,7 +539,7 @@ async function loadComplaints() {
 async function loadSchemes() {
     try {
         console.log('[SCHEMES] Loading schemes');
-        const stateDistrictCode = localStorage.getItem('stateDistrictCode') || 'UK-01';
+        const stateDistrictCode = (typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode')) || 'UK-01';
         const response = await getSchemesByDistrict(stateDistrictCode);
         
         const container = document.getElementById('schemesContainer');
@@ -905,6 +987,8 @@ async function renderAllocationDetails(aadhaarNumber, targetContainer = null) {
                 section.style.display = 'block';
                 section.innerHTML = targetContent;
             }
+
+            loadDistributorData();
 
         } else {
             showCustomAlert('Error: ' + (response?.message || 'Failed'), 'Error');

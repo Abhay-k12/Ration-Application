@@ -5,6 +5,14 @@
 </p>
 
 <p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/ration-system-animated-banner.gif" alt="Animated Smart Ration Distribution banner" width="100%"/>
+</p>
+
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&pause=1100&color=27AE80&center=true&vCenter=true&width=720&lines=Secure+Ration+Distribution;OTP+%2B+Face+Verification;Transparent+Digital+Allocation;Technology+for+Food+Security" alt="Project highlights"/>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Spring%20Boot-6DB33F?style=for-the-badge&logo=springboot&logoColor=white"/>
   <img src="https://img.shields.io/badge/Java-ED8B00?style=for-the-badge&logo=java&logoColor=white"/>
   <img src="https://img.shields.io/badge/MongoDB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white"/>
@@ -15,7 +23,6 @@
   <img src="https://img.shields.io/badge/JWT-black?style=for-the-badge&logo=JSON%20web%20tokens"/>
 </p>
 
-<br>
 
 ---
 
@@ -188,6 +195,13 @@ classDiagram
 
 ## 🚀 Key Features
 
+<p align="center">
+  <img src="https://img.shields.io/badge/OTP-SECURED-167D5A?style=for-the-badge&logo=auth0&logoColor=white"/>
+  <img src="https://img.shields.io/badge/FACE-VERIFICATION-2471A3?style=for-the-badge&logo=datadog&logoColor=white"/>
+  <img src="https://img.shields.io/badge/QR-ENABLED-8E44AD?style=for-the-badge&logo=qrcode&logoColor=white"/>
+  <img src="https://img.shields.io/badge/DIGITAL-ALLOCATION-D68910?style=for-the-badge&logo=checkmarx&logoColor=white"/>
+</p>
+
 ### Beneficiary Module
 - **Dashboard**: View active schemes and entitled ration quantities.
 - **Transaction History**: Monitor past ration collections.
@@ -211,6 +225,89 @@ classDiagram
 - **Exception Handling**: Global controller advice for graceful error responses.
 
 <br>
+
+---
+
+---
+
+## 🖥️ Application Screenshots & UI Preview
+
+Take a visual tour of the platform. Expand a section to explore each interface.
+
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/ration-system-animated-banner.gif" alt="Animated feature flow" width="92%"/>
+</p>
+
+<details open>
+<summary>🏠 <strong>Home Page — Landing Experience</strong></summary>
+<br>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/home_page.png" alt="Smart Ration Distribution System home page" width="92%"/>
+</p>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/home_page2.png" alt="Home page preview 2" width="92%"/>
+</p>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/home_page3.png" alt="Home page preview 3" width="92%"/>
+</p>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/home_page4.png" alt="Home page preview 4" width="92%"/>
+</p>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/homr_page5.png" alt="Home page preview 5" width="92%"/>
+</p>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/homr_page6.png" alt="Home page preview 6" width="92%"/>
+</p>
+</details>
+
+<details>
+<summary>🔐 <strong>Login & Authentication</strong></summary>
+<br>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/login_page.png" alt="Application login page" width="92%"/>
+</p>
+</details>
+
+<details>
+<summary>👤 <strong>Beneficiary Portal</strong></summary>
+<br>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/beneficiray_dashboard.png" alt="Beneficiary dashboard" width="92%"/>
+</p>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/beneficiary_dashboard_QR.png" alt="Beneficiary dashboard QR code feature" width="92%"/>
+</p>
+</details>
+
+<details>
+<summary>🚚 <strong>Distributor Portal</strong></summary>
+<br>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/distributor_dashboard.png" alt="Distributor dashboard" width="92%"/>
+</p>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/distributor_dashboard_ration_allocation_feature.png" alt="Distributor ration allocation feature" width="92%"/>
+</p>
+</details>
+
+<details>
+<summary>🛡️ <strong>Admin Portal & Analytics</strong></summary>
+<br>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/admin_dashboard_card_service.png" alt="Admin dashboard card service" width="92%"/>
+</p>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/admin_dashboard_chat_functionality.png" alt="Admin dashboard chat functionality" width="92%"/>
+</p>
+<p align="center">
+  <img src="RationApplication/src/main/resources/static/screenshots/admin_dashboard_distributor_analytics.png" alt="Admin dashboard distributor analytics" width="92%"/>
+</p>
+</details>
+
+<p align="center">
+  <sub>💡 Tip: Click any section title above to expand or collapse its screenshots.</sub>
+</p>
 
 ---
 
@@ -296,6 +393,7 @@ RationApplication/
 │           └── 📁 static/                              # Frontend Assets
 │               ├── 📁 css/                             # Stylesheets
 │               ├── 📁 js/                              # Client-side logic & API integration
+│               ├── 📁 screenshots/                     # UI screenshots and animated README banner
 │               ├── 📄 index.html                       # Landing Page
 │               ├── 📄 login_page.html                  # Authentication Interface
 │               ├── 📄 admin_dashboard.html             # Admin Portal
@@ -372,6 +470,13 @@ RationApplication/
 
 ---
 
-<p align = "center">
-  <i>"Ensuring food security through transparent and technological innovation."</i>
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:145A32,50:229954,100:76D7C4&height=120&section=footer" width="100%" alt="Animated green wave footer"/>
+</p>
+
+<p align="center">
+  <strong>🌾 Ensuring food security through transparent and technological innovation.</strong>
+</p>
+<p align="center">
+  <sub>Built with 💚 to make public distribution smarter, safer and more accessible.</sub>
 </p>

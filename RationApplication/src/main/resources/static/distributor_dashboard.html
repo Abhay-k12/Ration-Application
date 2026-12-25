@@ -7,16 +7,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon/fonts/remixicon.css">
     <link rel="stylesheet" href="css/distributor_dashboard.css">
+    <link rel="stylesheet" href="css/chat_widget.css">
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
 </head>
 <body>
 <!-- Header -->
 <header id="header">
     <div class="logo">
-        <div class="logo-icon"><i class="ri-government-line"></i></div>
+        <div class="logo-icon"><img src="images/ashoka-emblem.svg" alt="State Emblem of India"></div>
         <div class="logo-text">
             <h1>Smart-Ration</h1>
-            <span>Govt of India · TPDS</span>
+            <span>Distributor Dashboard</span>
         </div>
     </div>
     <nav>
@@ -44,10 +45,9 @@
 
         <div class="shop-info">
             <h4><i class="ri-bar-chart-line"></i> Today's Summary</h4>
-            <div class="shop-detail"><span>Beneficiaries served:</span> <strong id="beneficiariesServed">0</strong></div>
-            <div class="shop-detail"><span>Ration distributed:</span> <strong id="rationDistributed">0 kg</strong></div>
-            <div class="shop-detail"><span>Pending verifications:</span> <strong id="pendingVerifications">0</strong></div>
-            <div class="shop-detail"><span>Stock available:</span> <strong id="stockAvailable">--</strong></div>
+            <div class="shop-detail"><span>Beneficiaries served:</span> <strong id="beneficiariesServed"></strong></div>
+            <div class="shop-detail"><span>Ration distributed:</span> <strong id="rationDistributed"></strong></div>
+            <div class="shop-detail"><span>Distributors in region:</span> <strong id="regionDistributors"></strong></div>
         </div>
 
         <div class="logout-btn" onclick="logout()">
@@ -60,10 +60,6 @@
 
     <!-- Main Content  -->
     <main class="main-content">
-        <div class="dash-header">
-            <h2>Distributor Dashboard</h2>
-        </div>
-
         <!-- Navigation Tabs -->
         <div class="nav-tabs">
             <div class="nav-item active" data-module="module1"><i class="ri-user-add-line"></i> Register Beneficiary</div>
@@ -71,6 +67,7 @@
             <div class="nav-item" data-module="module3"><i class="ri-history-line"></i> Complaint History</div>
             <div class="nav-item" data-module="module4"><i class="ri-exchange-line"></i> Ration Allocation</div>
             <div class="nav-item" data-module="module5"><i class="ri-gift-line"></i> Current Schemes</div>
+            <div class="nav-item" data-module="moduleChat"><i class="ri-message-3-line"></i> Messages <span class="chat-nav-badge" id="chatNavUnreadBadge"></span></div>
         </div>
 
         <!-- MODULE 1: New User Registration -->
@@ -313,6 +310,11 @@
                 </div>
             </div>
         </div>
+
+        <!-- MODULE CHAT: Official Messaging -->
+        <div id="moduleChat" class="module">
+            <div id="chatModuleRoot"></div>
+        </div>
     </main>
 </div>
 
@@ -390,6 +392,7 @@
 </script>
 
 <script src="js/api_client.js"></script>
+<script src="js/chat_widget.js"></script>
 <script src="js/distributor_dashboard.js"></script>
 </body>
 </html>

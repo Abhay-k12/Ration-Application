@@ -1,10 +1,74 @@
 const API_BASE_URL = 'http://localhost:8081';
 
-// ===== SESSION MANAGEMENT (1 HOUR DURABLE SESSION) =====
+// ===== SESSION MANAGEMENT (PER-TAB ISOLATION + ROLE-SCOPED BACKUP) =====
 const SESSION_DURATION_MS = 60 * 60 * 1000; // 1 hour in milliseconds
+const AUTH_STORAGE_PREFIX = 'smartRationSession_';
+const LEGACY_AUTH_KEYS = ['jwtToken', 'sessionExpiry', 'userRole', 'username', 'fullName', 'email', 'stateDistrictCode'];
+
+function normalizeRoleName(role) {
+    return String(role || '').replace(/^ROLE_/, '').toUpperCase().trim();
+}
+
+function getRoleSessionKey(role) {
+    return `${AUTH_STORAGE_PREFIX}${normalizeRoleName(role)}`;
+}
+
+function clearLegacyLocalAuthKeys() {
+    LEGACY_AUTH_KEYS.forEach((k) => {
+        try {
+            localStorage.removeItem(k);
+        } catch (_) {}
+    });
+}
+
+function getTabSessionField(key) {
+    try {
+        return sessionStorage.getItem(key);
+    } catch (_) {
+        return null;
+    }
+}
+
+function writeTabSession(sessionObj) {
+    if (!sessionObj) return;
+    try {
+        if (sessionObj.jwtToken) sessionStorage.setItem('jwtToken', sessionObj.jwtToken);
+        if (sessionObj.sessionExpiry) sessionStorage.setItem('sessionExpiry', String(sessionObj.sessionExpiry));
+        if (sessionObj.userRole) sessionStorage.setItem('userRole', normalizeRoleName(sessionObj.userRole));
+        sessionStorage.setItem('username', sessionObj.username || '');
+        sessionStorage.setItem('fullName', sessionObj.fullName || '');
+        sessionStorage.setItem('email', sessionObj.email || '');
+        sessionStorage.setItem('stateDistrictCode', sessionObj.stateDistrictCode || '');
+    } catch (_) {}
+}
+
+function persistRoleSessionBackup(sessionObj) {
+    if (!sessionObj || !sessionObj.userRole || !sessionObj.jwtToken) return;
+    try {
+        localStorage.setItem(getRoleSessionKey(sessionObj.userRole), JSON.stringify(sessionObj));
+    } catch (_) {}
+}
+
+function readRoleSessionBackup(expectedRole) {
+    const normalizedRole = normalizeRoleName(expectedRole);
+    if (!normalizedRole) return null;
+    try {
+        const raw = localStorage.getItem(getRoleSessionKey(normalizedRole));
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.jwtToken || !parsed.sessionExpiry) return null;
+        if (Date.now() > Number(parsed.sessionExpiry)) {
+            localStorage.removeItem(getRoleSessionKey(normalizedRole));
+            return null;
+        }
+        return parsed;
+    } catch (_) {
+        return null;
+    }
+}
 
 function getSessionExpiry() {
-    const expiryStr = sessionStorage.getItem('sessionExpiry') || localStorage.getItem('sessionExpiry');
+    const expiryStr = getTabSessionField('sessionExpiry');
     return expiryStr ? parseInt(expiryStr, 10) : 0;
 }
 
@@ -12,7 +76,22 @@ function updateSessionExpiry() {
     const expiryTime = Date.now() + SESSION_DURATION_MS;
     try {
         sessionStorage.setItem('sessionExpiry', expiryTime.toString());
-        localStorage.setItem('sessionExpiry', expiryTime.toString());
+        const role = getTabSessionField('userRole');
+        const token = getTabSessionField('jwtToken');
+        if (role && token) {
+            const backup = readRoleSessionBackup(role);
+            if (!backup || backup.jwtToken === token) {
+                persistRoleSessionBackup({
+                    jwtToken: token,
+                    sessionExpiry: expiryTime,
+                    userRole: normalizeRoleName(role),
+                    username: getTabSessionField('username') || '',
+                    fullName: getTabSessionField('fullName') || '',
+                    email: getTabSessionField('email') || '',
+                    stateDistrictCode: getTabSessionField('stateDistrictCode') || ''
+                });
+            }
+        }
     } catch (_) {}
 }
 
@@ -29,7 +108,6 @@ function isSessionValid() {
         return false;
     }
     const expiry = getSessionExpiry();
-    // If token exists but expiry not set yet (e.g. existing session), initialize 1-hour duration
     if (!expiry) {
         updateSessionExpiry();
         return true;
@@ -42,26 +120,87 @@ function isSessionValid() {
     return true;
 }
 
+function ensureRoleSession(expectedRole) {
+    const normalizedRole = normalizeRoleName(expectedRole);
+    clearLegacyLocalAuthKeys();
+
+    const tabToken = getTabSessionField('jwtToken');
+    const tabRole = normalizeRoleName(getTabSessionField('userRole'));
+    const tabExpiry = getSessionExpiry();
+
+    if (tabToken && tabRole === normalizedRole) {
+        if (!tabExpiry || Date.now() <= tabExpiry) {
+            if (!tabExpiry) updateSessionExpiry();
+            return true;
+        }
+        removeAuthToken(normalizedRole);
+        return false;
+    }
+
+    const backup = readRoleSessionBackup(normalizedRole);
+    if (backup) {
+        writeTabSession(backup);
+        updateSessionExpiry();
+        return true;
+    }
+
+    return false;
+}
+
 function getAuthToken() {
-    return sessionStorage.getItem('jwtToken') || localStorage.getItem('jwtToken');
+    return getTabSessionField('jwtToken');
 }
 
 function setAuthToken(token) {
+    clearLegacyLocalAuthKeys();
     try {
         sessionStorage.setItem('jwtToken', token);
-        localStorage.setItem('jwtToken', token);
     } catch (_) {}
     updateSessionExpiry();
 }
 
-function removeAuthToken() {
-    const keys = ['jwtToken', 'sessionExpiry', 'userRole', 'username', 'email', 'stateDistrictCode', 'currentCardNumber'];
-    keys.forEach(k => {
+function setAuthSession({ token, username, fullName = '', userRole, email = '', stateDistrictCode = '' }) {
+    clearLegacyLocalAuthKeys();
+    const normalizedRole = normalizeRoleName(userRole);
+    const expiryTime = Date.now() + SESSION_DURATION_MS;
+    const sessionObj = {
+        jwtToken: token,
+        sessionExpiry: expiryTime,
+        userRole: normalizedRole,
+        username: username || '',
+        fullName: fullName || '',
+        email: email || '',
+        stateDistrictCode: stateDistrictCode || ''
+    };
+    writeTabSession(sessionObj);
+    persistRoleSessionBackup(sessionObj);
+}
+
+function removeAuthToken(expectedRole = null) {
+    const tabKeys = [
+        'jwtToken',
+        'sessionExpiry',
+        'userRole',
+        'username',
+        'fullName',
+        'email',
+        'stateDistrictCode',
+        'currentCardNumber',
+        'editingSchemeId',
+        'currentComplaintId'
+    ];
+    const roleToClear = normalizeRoleName(expectedRole || getTabSessionField('userRole'));
+    tabKeys.forEach(k => {
         try {
             sessionStorage.removeItem(k);
-            localStorage.removeItem(k);
         } catch (_) {}
     });
+    if (roleToClear) {
+        try {
+            localStorage.removeItem(getRoleSessionKey(roleToClear));
+        } catch (_) {}
+    }
+    clearLegacyLocalAuthKeys();
 }
 
 // Durable session tracking across tab switches and window focus
@@ -222,6 +361,10 @@ async function getDistributorComplaints() {
     return apiRequest('/distributor/getComplaints', 'GET');
 }
 
+async function getDistributorTodaySummary() {
+    return apiRequest('/distributor/getTodaySummary', 'GET');
+}
+
 async function submitDistributorComplaint(title, description, category, priority) {
     return apiRequest('/distributor/submitComplaint', 'POST', {
         complaintTitle: title,
@@ -298,6 +441,16 @@ async function registerDistributor(username, password, email, stateDistrictCode)
 }
 
 // ===== UTILITY FUNCTIONS =====
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 function logout() {
     removeAuthToken();
     window.location.href = '/login_page.html';
@@ -308,15 +461,31 @@ function isAuthenticated() {
 }
 
 function getUserRole() {
-    return sessionStorage.getItem('userRole') || localStorage.getItem('userRole');
+    return getTabSessionField('userRole');
 }
 
 function getUsername() {
-    return sessionStorage.getItem('username') || localStorage.getItem('username');
+    return getTabSessionField('username');
+}
+
+function getFullName() {
+    return getTabSessionField('fullName');
+}
+
+function getUserEmail() {
+    return getTabSessionField('email');
+}
+
+function getStateDistrictCode() {
+    return getTabSessionField('stateDistrictCode');
 }
 
 async function getCardDetails(cardNumber) {
     return apiRequest(`/admin/getCardDetails/${cardNumber}`, 'GET');
+}
+
+async function getDistributorAnalytics(distributorUsername) {
+    return apiRequest(`/admin/getDistributorAnalytics/${encodeURIComponent(distributorUsername)}`, 'GET');
 }
 
 async function getBeneficiaryMembers() {

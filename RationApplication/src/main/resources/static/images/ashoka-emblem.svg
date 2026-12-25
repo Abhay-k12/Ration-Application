@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="State Emblem of India">
+  <!-- Center Lion (front facing) -->
+  <path fill="#ffffff" d="M32 6c-3.8 0-6.5 2.7-6.5 6.4 0 2 .9 3.6 2.1 4.8-.9 1.6-1.4 3.8-1.4 6.5v6.8h11.6v-6.8c0-2.7-.5-4.9-1.4-6.5 1.2-1.2 2.1-2.8 2.1-4.8C38.5 8.7 35.8 6 32 6z"/>
+  <circle cx="29.7" cy="11.2" r="0.9" fill="#059669"/>
+  <circle cx="34.3" cy="11.2" r="0.9" fill="#059669"/>
+  <path fill="#059669" d="M30.6 13.8h2.8L32 15.6z"/>
+
+  <!-- Left Lion (profile facing left) -->
+  <path fill="#ffffff" d="M23.5 10.5c-4.2 0-7.6 2.8-8.1 6.7-.3 2.1.7 3.9 2.3 4.8-.8 1.5-1.2 3.5-1.2 5.9v2.6h8.2v-9.2c0-2.8-.4-6.2-1.2-10.8z"/>
+  <circle cx="18.3" cy="15.2" r="0.8" fill="#059669"/>
+
+  <!-- Right Lion (profile facing right) -->
+  <path fill="#ffffff" d="M40.5 10.5c4.2 0 7.6 2.8 8.1 6.7.3 2.1-.7 3.9-2.3 4.8.8 1.5 1.2 3.5 1.2 5.9v2.6h-8.2v-9.2c0-2.8.4-6.2 1.2-10.8z"/>
+  <circle cx="45.7" cy="15.2" r="0.8" fill="#059669"/>
+
+  <!-- Abacus Band -->
+  <rect x="14" y="32" width="36" height="9.5" rx="2" fill="#ffffff"/>
+
+  <!-- Ashoka Chakra in Center of Abacus -->
+  <circle cx="32" cy="36.75" r="4" fill="none" stroke="#059669" stroke-width="1.2"/>
+  <circle cx="32" cy="36.75" r="0.9" fill="#059669"/>
+  <g stroke="#059669" stroke-width="0.7">
+    <line x1="32" y1="32.9" x2="32" y2="40.6"/>
+    <line x1="28.1" y1="36.75" x2="35.9" y2="36.75"/>
+    <line x1="29.3" y1="34" x2="34.7" y2="39.5"/>
+    <line x1="34.7" y1="34" x2="29.3" y2="39.5"/>
+  </g>
+
+  <!-- Flanking Side Dharma Chakras / Reliefs -->
+  <circle cx="20.5" cy="36.75" r="2.1" fill="none" stroke="#059669" stroke-width="0.9"/>
+  <circle cx="43.5" cy="36.75" r="2.1" fill="none" stroke="#059669" stroke-width="0.9"/>
+
+  <!-- Inverted Lotus Bell Base -->
+  <path fill="#ffffff" d="M16 43.2h32c-1.8 4.4-5.3 7.6-10 9.1H26c-4.7-1.5-8.2-4.7-10-9.1z"/>
+  <path fill="none" stroke="#059669" stroke-width="1.1" d="M23 43.4c.5 3.6 1.5 6.4 3 8.4M28 43.4c.2 3.7.5 6.5 1 8.5M32 43.4v8.6M36 43.4c-.2 3.7-.5 6.5-1 8.5M41 43.4c-.5 3.6-1.5 6.4-3 8.4"/>
+
+  <!-- Pedestal Bar -->
+  <rect x="20" y="54" width="24" height="3.2" rx="1.6" fill="#ffffff"/>
+</svg>

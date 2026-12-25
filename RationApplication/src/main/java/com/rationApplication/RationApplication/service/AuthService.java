@@ -195,8 +195,10 @@ public class AuthService {
 
             log.info("Tokens generated for user: {} with roles: {}", user.getUsername(), user.getRoles());
 
-            return new AuthResponse(token, refreshToken, user.getUsername(), user.getRoles(),
+            AuthResponse authResponse = new AuthResponse(token, refreshToken, user.getUsername(), user.getRoles(),
                     user.getEmail(), user.getStateDistrictCode());
+            authResponse.setFullName(user.getFullName());
+            return authResponse;
 
         } catch (Exception e) {
             log.error("Error during registration: {}", e.getMessage(), e);
@@ -255,6 +257,7 @@ public class AuthService {
                     existingUser.getEmail(),
                     existingUser.getStateDistrictCode()
             );
+            response.setFullName(existingUser.getFullName());
 
             log.info("Login successful for user: {} - Response: {}", username, response);
 
@@ -285,8 +288,10 @@ public class AuthService {
 
                     log.info("Token refreshed successfully for user: {}", username);
 
-                    return new AuthResponse(newToken, newRefreshToken, user.getUsername(), user.getRoles(),
+                    AuthResponse refreshed = new AuthResponse(newToken, newRefreshToken, user.getUsername(), user.getRoles(),
                             user.getEmail(), user.getStateDistrictCode());
+                    refreshed.setFullName(user.getFullName());
+                    return refreshed;
                 } else {
                     log.warn("User not found or inactive for token refresh: {}", username);
                     return new AuthResponse("User not found or account is inactive", false);
