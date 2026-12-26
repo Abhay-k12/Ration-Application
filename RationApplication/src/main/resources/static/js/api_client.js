@@ -293,9 +293,10 @@ async function apiRequest(endpoint, method = 'GET', data = null, isFormData = fa
 }
 
 // ===== AUTHENTICATION ENDPOINTS =====
-async function register(username, password, email, roles, stateDistrictCode, annualIncome = 0) {
+async function register(username, password, email, roles, stateDistrictCode, annualIncome = 0, fullName = '') {
     return apiRequest('/auth/register', 'POST', {
         username,
+        fullName,
         password,
         email,
         roles,
@@ -400,8 +401,13 @@ async function addMemberToCard(cardNumber, aadhaar) {
     return addNewMember(cardNumber, aadhaar);
 }
 
-async function deleteUserFromCard(cardNumber, userAadhaarNumber) {
-    return apiRequest(`/admin/deleteUser/${cardNumber}/${userAadhaarNumber}`, 'DELETE');
+async function deleteUserFromCard(cardNumber, userAadhaarNumber, newHeadAadhaar = '') {
+    const query = newHeadAadhaar ? `?newHeadAadhaar=${encodeURIComponent(newHeadAadhaar)}` : '';
+    return apiRequest(`/admin/delete/${encodeURIComponent(cardNumber)}/${encodeURIComponent(userAadhaarNumber)}${query}`, 'DELETE');
+}
+
+async function removeMember(cardNumber, userAadhaarNumber, newHeadAadhaar = '') {
+    return deleteUserFromCard(cardNumber, userAadhaarNumber, newHeadAadhaar);
 }
 
 async function separateCardMembers(payload) {

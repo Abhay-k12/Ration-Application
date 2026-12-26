@@ -69,11 +69,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function setupEventListeners() {
-    document.querySelectorAll('.nav-item').forEach(item => {
+    document.querySelectorAll('.main-content > .nav-tabs .nav-item').forEach(item => {
         item.addEventListener('click', function () {
             const moduleId = this.getAttribute('data-module');
-            if (moduleId) { // Only process if it's a main structural nav item with modules attached
-                document.querySelectorAll('.sidebar .nav-item, body > .main-content > .nav-tabs .nav-item').forEach(nav => nav.classList.remove('active'));
+            if (moduleId) {
+                document.querySelectorAll('.main-content > .nav-tabs .nav-item').forEach(nav => nav.classList.remove('active'));
                 this.classList.add('active');
 
                 document.querySelectorAll('.module').forEach(module => module.classList.remove('active'));
@@ -82,10 +82,10 @@ function setupEventListeners() {
 
                 if (moduleId === 'module2') {
                     loadComplaints();
-            const currentCard = localStorage.getItem('currentCardNumber');
-            if (currentCard) {
-                loadCardTransactionsAndComplaints(currentCard);
-            }
+                    const currentCard = localStorage.getItem('currentCardNumber');
+                    if (currentCard) {
+                        loadCardTransactionsAndComplaints(currentCard);
+                    }
                 } else if (moduleId === 'module4') {
                     loadSchemes();
                 } else if (moduleId === 'moduleChat') {
@@ -158,6 +158,8 @@ async function loadAdminData() {
                     stateDistrictCode = profileResp.stateDistrictCode;
                     try { sessionStorage.setItem('stateDistrictCode', stateDistrictCode); } catch (_) {}
                     if (adminLocationEl) adminLocationEl.textContent = stateDistrictCode;
+                    const distCodeInput = document.getElementById('distDistrictCode');
+                    if (distCodeInput && !distCodeInput.value) distCodeInput.value = stateDistrictCode;
                 }
             }
         } catch (e) {
@@ -240,10 +242,10 @@ async function handleCreateDistributor(e) {
     e.preventDefault();
 
     const distributorData = {
-        username: document.getElementById('distUsername').value,
-        password: document.getElementById('distPassword').value,
-        email: document.getElementById('distEmail').value,
-        stateDistrictCode: document.getElementById('distDistrictCode').value
+        username: document.getElementById('distUsername').value.trim(),
+        fullName: document.getElementById('distFullName').value.trim(),
+        email: document.getElementById('distEmail').value.trim(),
+        stateDistrictCode: document.getElementById('distDistrictCode').value.trim()
     };
 
     console.log('[DISTRIBUTOR] Creating distributor:', distributorData.username);
@@ -251,18 +253,25 @@ async function handleCreateDistributor(e) {
     try {
         const response = await register(
             distributorData.username,
-            distributorData.password,
+            '',
             distributorData.email,
             ['DISTRIBUTOR'],
             distributorData.stateDistrictCode,
-            0
+            0,
+            distributorData.fullName
         );
 
         if (response && response.success) {
             console.log('[DISTRIBUTOR] Distributor created successfully');
-            await showCustomModal('Distributor created successfully!');
+            await showCustomModal(
+                `Distributor created successfully!\n\nFull Name: ${distributorData.fullName}\nUsername: ${distributorData.username}\nDefault Password: Distributor@123`,
+                'Distributor Created'
+            );
             const formEl = document.getElementById('createDistributorForm');
             if (formEl) formEl.reset();
+            const defaultDistrict = typeof getStateDistrictCode === 'function' ? getStateDistrictCode() : sessionStorage.getItem('stateDistrictCode');
+            const distCodeInput = document.getElementById('distDistrictCode');
+            if (distCodeInput && defaultDistrict) distCodeInput.value = defaultDistrict;
             loadDistributors();
         } else {
             console.log('[DISTRIBUTOR] Failed:', response?.message);
@@ -981,20 +990,25 @@ async function loadDistributors() {
         if (tbody) tbody.innerHTML = '';
 
         if (!response || response.length === 0) {
-            if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--gray);">No distributors created yet</td></tr>';
+            if (tbody) tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--gray);">No distributors created yet</td></tr>';
         } else {
             response.forEach(dist => {
+                const displayFullName = dist.fullName && dist.fullName.trim() ? dist.fullName.trim() : dist.username;
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td><strong>${dist.username}</strong></td>
-                    <td>${dist.email}</td>
-                    <td>${dist.stateDistrictCode}</td>
+                    <td><strong>${escapeHtml(displayFullName)}</strong></td>
+                    <td><code>${escapeHtml(dist.username)}</code></td>
+                    <td>${escapeHtml(dist.email)}</td>
+                    <td>${escapeHtml(dist.stateDistrictCode)}</td>
                     <td>
                         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                            <button class="action-btn mail" onclick="openComposeMail('${dist.email}')" title="Send email to distributor">
+                            <button class="action-btn mail" onclick="openComposeMail('${escapeHtml(dist.email)}')" title="Send email to distributor">
                                 <i class="ri-mail-send-line"></i> Compose Email
                             </button>
-                            <button class="action-btn analytics" onclick="viewDistributorAnalytics('${dist.username}', '${dist.email}', '${dist.stateDistrictCode}')" title="View allocation analytics & statistics">
+                            <button class="action-btn chat" onclick="messageDistributor('${escapeHtml(dist.username)}')" title="Open chat with distributor">
+                                <i class="ri-message-3-line"></i> Message
+                            </button>
+                            <button class="action-btn analytics" onclick="viewDistributorAnalytics('${escapeHtml(dist.username)}', '${escapeHtml(dist.email)}', '${escapeHtml(dist.stateDistrictCode)}')" title="View allocation analytics & statistics">
                                 <i class="ri-pie-chart-line"></i> See Analytics
                             </button>
                         </div>
@@ -1005,6 +1019,20 @@ async function loadDistributors() {
         }
     } catch (error) {
         console.error('[DISTRIBUTORS] Error:', error);
+    }
+}
+
+async function messageDistributor(username) {
+    document.querySelectorAll('.main-content > .nav-tabs .nav-item').forEach(nav => nav.classList.remove('active'));
+    const chatTab = document.querySelector('.main-content > .nav-tabs .nav-item[data-module="moduleChat"]');
+    if (chatTab) chatTab.classList.add('active');
+
+    document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+    const chatMod = document.getElementById('moduleChat');
+    if (chatMod) chatMod.classList.add('active');
+
+    if (typeof window.openChatWithPeer === 'function') {
+        await window.openChatWithPeer(username);
     }
 }
 
@@ -1079,19 +1107,23 @@ async function searchRationCard() {
                 if (incomeEl) incomeEl.textContent = '0';
             }
 
+            window.currentCardMembers = response;
             const membersList = document.getElementById('membersList');
             if (membersList) membersList.innerHTML = '';
             
-            response.forEach(member => {
+            response.forEach((member, index) => {
                 const memberCard = document.createElement('div');
                 memberCard.className = 'member-card';
+                const headBadge = index === 0
+                    ? '<span style="background:#dcfce7; color:#15803d; font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; margin-left:8px;">Head of Family</span>'
+                    : '';
                 memberCard.innerHTML = `
                     <div class="member-info">
-                        <div class="member-avatar">${member.name?.substring(0, 2).toUpperCase() || 'MB'}</div>
+                        <div class="member-avatar">${escapeHtml(member.name?.substring(0, 2).toUpperCase() || 'MB')}</div>
                         <div>
-                            <h5>${member.name || 'N/A'}</h5>
+                            <h5>${escapeHtml(member.name || 'N/A')} ${headBadge}</h5>
                             <p style="font-size: 13px; color: var(--gray);">
-                                Aadhaar: ${member.aadhaarNumber || 'N/A'} | Employment: ${member.employmentStatus || 'N/A'}
+                                Aadhaar: ${escapeHtml(member.aadhaarNumber || 'N/A')} | Employment: ${escapeHtml(member.employmentStatus || 'N/A')}
                             </p>
                         </div>
                     </div>
@@ -1373,9 +1405,23 @@ async function showRemoveMemberModal() {
     const response = await getAllBeneficiary(cardNumber);
 
     if (response && Array.isArray(response) && response.length > 0) {
-        const firstMember = response[0];
-        document.getElementById('removeAadhaarMask').textContent = '...' + firstMember.aadhaarNumber.slice(-4);
-        document.getElementById('removeAadhaarValue').value = firstMember.aadhaarNumber;
+        if (response.length <= 1) {
+            await showCustomModal('This card has only one member. A ration card cannot have zero members.', 'Cannot Remove');
+            return;
+        }
+        window.currentCardMembers = response;
+        const select = document.getElementById('removeMemberSelect');
+        select.innerHTML = '';
+        response.forEach((member, idx) => {
+            const opt = document.createElement('option');
+            opt.value = member.aadhaarNumber;
+            const roleNote = idx === 0 ? ' (Current Head)' : '';
+            const last4 = (member.aadhaarNumber || '').slice(-4);
+            opt.textContent = `${member.name || 'Unnamed'} - Aadhaar ...${last4}${roleNote}`;
+            select.appendChild(opt);
+        });
+
+        onRemoveMemberSelectionChange();
 
         const modal = document.getElementById('removeMemberModal');
         if (modal) modal.classList.add('active');
@@ -1384,14 +1430,61 @@ async function showRemoveMemberModal() {
     }
 }
 
+function onRemoveMemberSelectionChange() {
+    const members = window.currentCardMembers || [];
+    const selectedAadhaar = document.getElementById('removeMemberSelect')?.value;
+    const newHeadGroup = document.getElementById('newHeadSelectGroup');
+    const newHeadSelect = document.getElementById('newHeadSelect');
+    if (!newHeadGroup || !newHeadSelect || members.length === 0) return;
+
+    const isHeadSelected = members[0] && members[0].aadhaarNumber === selectedAadhaar;
+    if (isHeadSelected && members.length > 1) {
+        newHeadSelect.innerHTML = '<option value="">-- Select New Head of Family --</option>';
+        members.forEach((m) => {
+            if (m.aadhaarNumber !== selectedAadhaar) {
+                const opt = document.createElement('option');
+                opt.value = m.aadhaarNumber;
+                opt.textContent = `${m.name || 'Unnamed'} (Aadhaar ...${(m.aadhaarNumber || '').slice(-4)})`;
+                newHeadSelect.appendChild(opt);
+            }
+        });
+        newHeadGroup.style.display = 'block';
+    } else {
+        newHeadSelect.innerHTML = '';
+        newHeadGroup.style.display = 'none';
+    }
+}
+
 async function removeMemberAction() {
     const cardNumber = localStorage.getItem('currentCardNumber');
-    const aadhaarNumber = document.getElementById('removeAadhaarValue').value;
+    const aadhaarNumber = document.getElementById('removeMemberSelect')?.value;
+    const members = window.currentCardMembers || [];
 
-    console.log('[REMOVE] Removing member:', aadhaarNumber, 'from card:', cardNumber);
+    if (!aadhaarNumber) {
+        await showCustomModal('Please select a member to remove.');
+        return;
+    }
+
+    const isHeadSelected = members.length > 0 && members[0].aadhaarNumber === aadhaarNumber;
+    let newHeadAadhaar = '';
+    if (isHeadSelected) {
+        newHeadAadhaar = document.getElementById('newHeadSelect')?.value || '';
+        if (!newHeadAadhaar) {
+            await showCustomModal('Please select who should be declared as the new Head of Family.', 'New Head Required');
+            return;
+        }
+    }
+
+    const targetMember = members.find(m => m.aadhaarNumber === aadhaarNumber);
+    const targetName = targetMember?.name || aadhaarNumber;
+    if (!(await showCustomConfirm(`Are you sure you want to remove ${targetName} from card ${cardNumber}?`))) {
+        return;
+    }
+
+    console.log('[REMOVE] Removing member:', aadhaarNumber, 'from card:', cardNumber, 'newHead:', newHeadAadhaar);
 
     try {
-        const response = await removeMember(cardNumber, aadhaarNumber);
+        const response = await deleteUserFromCard(cardNumber, aadhaarNumber, newHeadAadhaar);
         if (response && response.success) {
             console.log('[REMOVE] Member removed successfully');
             await showCustomModal('Member removed successfully!');

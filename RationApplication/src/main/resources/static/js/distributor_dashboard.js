@@ -736,6 +736,10 @@ async function processQRScan() {
             document.getElementById('verificationResult').style.display = 'block';
         } else {
             console.log('[QR] Fetch failed:', response?.message);
+            const verEl = document.getElementById('verificationResult');
+            if (verEl) verEl.style.display = 'none';
+            const allocEl = document.getElementById('allocationSummary');
+            if (allocEl) allocEl.style.display = 'none';
             showCustomAlert('Error: ' + (response?.message || 'Verification failed. Target might not exist.'), 'Verification Error');
         }
     } catch (error) {
@@ -921,14 +925,16 @@ async function renderAllocationDetails(aadhaarNumber, targetContainer = null) {
     }
 
     const useOthersScheme = document.getElementById('useOthersSchemeCheckbox')?.checked || false;
+    const verificationMethod = (targetContainer === 'offlineAllocationDetails') ? 'OTP' : 'FACE';
 
     try {
-        console.log('[TRANSACTION] useOthersScheme:', useOthersScheme);
+        console.log('[TRANSACTION] useOthersScheme:', useOthersScheme, 'method:', verificationMethod);
 
         const response = await processTransaction(
             beneficiaryUsername,
             aadhaarNumber,
-            useOthersScheme
+            useOthersScheme,
+            verificationMethod
         );
 
         console.log('[TRANSACTION] Response:', response);
@@ -1119,6 +1125,10 @@ async function sendOTP() {
             if (otpSectionEl) otpSectionEl.style.display = 'block';
             window.currentOtpBeneficiaryId = beneficiaryId;
         } else {
+            const otpSectionEl = document.getElementById('otpSection');
+            if (otpSectionEl) otpSectionEl.style.display = 'none';
+            const offlineAllocEl = document.getElementById('offlineAllocation');
+            if (offlineAllocEl) offlineAllocEl.style.display = 'none';
             showCustomAlert('Error: ' + (response?.message || 'Failed to send OTP'), 'Error');
         }
 
