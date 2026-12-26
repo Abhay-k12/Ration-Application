@@ -50,10 +50,19 @@ public class UserService {
     }
 
     public void addNewDistributor(User user) {
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        String rawPassword = (user.getPassword() != null && !user.getPassword().isBlank())
+                ? user.getPassword()
+                : "Distributor@123";
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        if (user.getFullName() == null || user.getFullName().isBlank()) {
+            user.setFullName(user.getUsername());
+        }
         user.setRoles(List.of("DISTRIBUTOR"));
+        user.setUserType("DISTRIBUTOR");
+        user.setIsActive(true);
         user.setComplaints(new ArrayList<>());
         user.setCreatedAt(System.currentTimeMillis());
+        user.setUpdatedAt(System.currentTimeMillis());
         userRepository.save(user);
         log.info("Distributor created in region: {}", user.getStateDistrictCode());
     }

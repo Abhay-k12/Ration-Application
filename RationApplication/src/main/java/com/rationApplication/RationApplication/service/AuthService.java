@@ -65,9 +65,23 @@ public class AuthService {
                 log.info("No roles provided, defaulting to BENEFICIARY");
             }
 
+            String rawPassword = request.getPassword();
+            if (rawPassword == null || rawPassword.trim().isEmpty()) {
+                if (roles.contains("ADMIN")) {
+                    rawPassword = "Admin@123";
+                } else if (roles.contains("DISTRIBUTOR")) {
+                    rawPassword = "Distributor@123";
+                } else {
+                    rawPassword = "Beneficiary@123";
+                }
+            }
+
             User user = new User();
             user.setUsername(request.getUsername());
-            user.setPassword(passwordEncoder.encode(request.getPassword()));
+            user.setFullName(request.getFullName() != null && !request.getFullName().isBlank()
+                    ? request.getFullName().trim()
+                    : request.getUsername());
+            user.setPassword(passwordEncoder.encode(rawPassword));
             user.setEmail(request.getEmail());
             user.setRoles(roles);
             user.setStateDistrictCode(request.getStateDistrictCode());
@@ -151,6 +165,7 @@ public class AuthService {
 
                 Beneficiary beneficiary = new Beneficiary();
                 beneficiary.setUsername(request.getUsername());
+                beneficiary.setFullName(user.getFullName());
                 beneficiary.setPassword(user.getPassword());
                 beneficiary.setEmail(request.getEmail());
                 beneficiary.setRoles(roles);

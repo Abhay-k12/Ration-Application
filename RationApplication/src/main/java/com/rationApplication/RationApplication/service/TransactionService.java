@@ -335,11 +335,30 @@ public class TransactionService {
 
     public boolean hasClaimedThisMonth(String beneficiaryUsername) {
         try {
+            if (beneficiaryUsername == null || beneficiaryUsername.isBlank()) {
+                return false;
+            }
             YearMonth currentMonth = YearMonth.now();
-            Transaction transaction = transactionRepository
+
+            Beneficiary beneficiary = beneficiaryRepository.findByUsername(beneficiaryUsername);
+            if (beneficiary != null && hasClaimedInMonth(beneficiary, currentMonth)) {
+                return true;
+            }
+
+            List<Transaction> txs = transactionRepository.findByBeneficiaryUsername(beneficiaryUsername);
+            if (txs != null) {
+                for (Transaction tx : txs) {
+                    if (tx != null && tx.getDateOfTransaction() != null
+                            && YearMonth.from(tx.getDateOfTransaction()).equals(currentMonth)) {
+                        return true;
+                    }
+                }
+            }
+
+            Transaction legacyTx = transactionRepository
                     .findByBeneficiaryUsernameAndTransactionMonthAndIsUsedTrue(
                             beneficiaryUsername, currentMonth);
-            return transaction != null;
+            return legacyTx != null;
         } catch (Exception e) {
             log.error("Error checking monthly claim: {}", e.getMessage());
             return false;

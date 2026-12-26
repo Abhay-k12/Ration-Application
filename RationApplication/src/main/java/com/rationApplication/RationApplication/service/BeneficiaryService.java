@@ -344,6 +344,11 @@ public class BeneficiaryService {
     }
 
     public void removeMemberFromCard(String cardNumber, String userAadhaarNumber) throws Exception {
+        removeMemberFromCard(cardNumber, userAadhaarNumber, null);
+    }
+
+    @Transactional
+    public void removeMemberFromCard(String cardNumber, String userAadhaarNumber, String newHeadAadhaar) throws Exception {
         try {
             Beneficiary beneficiary = beneficiaryRepository.findByUsername(cardNumber);
 
@@ -351,10 +356,69 @@ public class BeneficiaryService {
                 throw new IllegalArgumentException("Beneficiary with card number " + cardNumber + " not found");
             }
 
-            beneficiary.getMembers().removeIf(x -> x.getAadhaarNumber().equals(userAadhaarNumber));
+            List<Aadhaar> members = beneficiary.getMembers();
+            if (members == null || members.isEmpty()) {
+                throw new IllegalArgumentException("No members found on this ration card");
+            }
+            if (members.size() <= 1) {
+                throw new IllegalArgumentException("Cannot remove the only remaining member of a ration card");
+            }
+
+            int targetIdx = -1;
+            for (int i = 0; i < members.size(); i++) {
+                if (members.get(i) != null && userAadhaarNumber.equals(members.get(i).getAadhaarNumber())) {
+                    targetIdx = i;
+                    break;
+                }
+            }
+            if (targetIdx < 0) {
+                throw new IllegalArgumentException("Selected member was not found on this ration card");
+            }
+
+            boolean deletingHead = (targetIdx == 0);
+            int newHeadIdx = -1;
+            if (deletingHead) {
+                if (newHeadAadhaar == null || newHeadAadhaar.isBlank()) {
+                    throw new IllegalArgumentException("Please select a new Head of Family before removing the current head");
+                }
+                for (int i = 0; i < members.size(); i++) {
+                    if (i != targetIdx && members.get(i) != null
+                            && newHeadAadhaar.equals(members.get(i).getAadhaarNumber())) {
+                        newHeadIdx = i;
+                        break;
+                    }
+                }
+                if (newHeadIdx < 0) {
+                    throw new IllegalArgumentException("Selected new Head of Family is not valid for this card");
+                }
+            }
+
+            Aadhaar newHead = deletingHead ? members.get(newHeadIdx) : null;
+            members.remove(targetIdx);
+
+            if (deletingHead && newHead != null) {
+                members.remove(newHead);
+                members.add(0, newHead);
+
+                beneficiary.setFullName(newHead.getName());
+                User linkedUser = userRepository.findByUsername(cardNumber);
+                if (linkedUser != null) {
+                    linkedUser.setFullName(newHead.getName());
+                    linkedUser.setUpdatedAt(System.currentTimeMillis());
+                    userRepository.save(linkedUser);
+                }
+            }
+
+            beneficiary.setUpdatedAt(System.currentTimeMillis());
             beneficiaryRepository.save(beneficiary);
 
-            log.info("Member removed from ration card: {}", cardNumber);
+            try {
+                aadhaarRepository.deleteById(userAadhaarNumber);
+            } catch (Exception ex) {
+                log.warn("Could not delete orphaned Aadhaar {}: {}", userAadhaarNumber, ex.getMessage());
+            }
+
+            log.info("Member {} removed from ration card: {} (headChanged={})", userAadhaarNumber, cardNumber, deletingHead);
         } catch (Exception e) {
             log.error("Error removing member: {}", e.getMessage());
             throw e;
