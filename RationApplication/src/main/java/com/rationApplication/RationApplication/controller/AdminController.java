@@ -103,22 +103,54 @@ public class AdminController {
         }
     }
 
-    @DeleteMapping("/delete/{cardNumber}/{userAadhaarNumber}")
+    @DeleteMapping({"/delete/{cardNumber}/{userAadhaarNumber}", "/deleteUser/{cardNumber}/{userAadhaarNumber}"})
     public ResponseEntity<Map<String, Object>> deleteUserFromBeneficiaryCard(
             @PathVariable String cardNumber,
-            @PathVariable String userAadhaarNumber) {
+            @PathVariable String userAadhaarNumber,
+            @RequestParam(required = false) String newHeadAadhaar) {
         try {
-            beneficiaryService.removeMemberFromCard(cardNumber, userAadhaarNumber);
+            beneficiaryService.removeMemberFromCard(cardNumber, userAadhaarNumber, newHeadAadhaar);
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "Member deleted successfully");
             return new ResponseEntity<>(response, HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            log.warn("Validation error deleting member: {}", e.getMessage());
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
         } catch (Exception e) {
             log.error("Error in deleting the user: {}", e.toString());
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
             response.put("message", "Error deleting member: " + e.getMessage());
             return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    @GetMapping("/getCardDetails/{cardNumber}")
+    public ResponseEntity<?> getCardDetails(@PathVariable String cardNumber) {
+        try {
+            com.rationApplication.RationApplication.entity.Beneficiary beneficiary =
+                    beneficiaryService.getBeneficiaryByUsername(cardNumber);
+            if (beneficiary == null) {
+                return new ResponseEntity<>(Map.of("success", false, "message", "Ration card not found"), HttpStatus.NOT_FOUND);
+            }
+            Map<String, Object> details = new HashMap<>();
+            details.put("success", true);
+            details.put("username", beneficiary.getUsername());
+            details.put("fullName", beneficiary.getFullName());
+            details.put("email", beneficiary.getEmail());
+            details.put("stateDistrictCode", beneficiary.getStateDistrictCode());
+            details.put("annualIncome", beneficiary.getAnnualIncome());
+            details.put("isActive", beneficiary.isUserActive());
+            details.put("members", beneficiary.getMembers());
+            details.put("createdAt", beneficiary.getCreatedAt());
+            return new ResponseEntity<>(details, HttpStatus.OK);
+        } catch (Exception e) {
+            log.error("Error fetching card details for {}: {}", cardNumber, e.getMessage());
+            return new ResponseEntity<>(Map.of("success", false, "message", "Error fetching card details"), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 

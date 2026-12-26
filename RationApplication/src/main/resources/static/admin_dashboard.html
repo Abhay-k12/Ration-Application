@@ -407,8 +407,8 @@
                             </div>
                             <div class="form-row">
                                 <div class="form-group">
-                                    <label class="form-label">Password</label>
-                                    <input type="password" id="distPassword" class="form-control" placeholder="Password"
+                                    <label class="form-label">Full Name</label>
+                                    <input type="text" id="distFullName" class="form-control" placeholder="e.g., Amit Kumar"
                                         required>
                                 </div>
                                 <div class="form-group">
@@ -427,6 +427,7 @@
                     <table class="complaint-table">
                         <thead>
                             <tr>
+                                <th>Full Name</th>
                                 <th>Username</th>
                                 <th>Email</th>
                                 <th>District</th>
@@ -435,7 +436,7 @@
                         </thead>
                         <tbody id="distributorsTableBody">
                             <tr>
-                                <td colspan="4" style="text-align: center; color: var(--gray);">No distributors yet</td>
+                                <td colspan="5" style="text-align: center; color: var(--gray);">No distributors yet</td>
                             </tr>
                         </tbody>
                     </table>
@@ -722,8 +723,17 @@
         <div class="modal-content">
             <span class="close-modal" onclick="closeModal('removeMemberModal')">&times;</span>
             <h3 style="color: var(--primary); margin-bottom: 20px;">Remove Family Member</h3>
-            <p>Aadhaar ending in: <strong id="removeAadhaarMask"></strong></p>
-            <input type="hidden" id="removeAadhaarValue">
+            <div class="form-group">
+                <label class="form-label">Select Member to Remove</label>
+                <select id="removeMemberSelect" class="form-control" onchange="onRemoveMemberSelectionChange()" required></select>
+            </div>
+            <div class="form-group" id="newHeadSelectGroup" style="display: none; margin-top: 15px;">
+                <div class="alert alert-warning" style="margin-bottom: 10px; font-size: 13px; background: #fef3c7; color: #92400e; padding: 10px 12px; border-radius: 8px; border-left: 4px solid #f59e0b;">
+                    <i class="ri-alert-line"></i> You are removing the current Head of Family. Please select who should be declared the new Head.
+                </div>
+                <label class="form-label">Declare New Head of Family</label>
+                <select id="newHeadSelect" class="form-control"></select>
+            </div>
             <button class="submit-btn" style="margin-top: 20px; background: var(--danger);"
                 onclick="removeMemberAction()">
                 <i class="ri-delete-bin-line"></i> Confirm Removal

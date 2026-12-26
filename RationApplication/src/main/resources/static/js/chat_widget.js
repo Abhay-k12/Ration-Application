@@ -1222,4 +1222,14 @@
             await openConversation(state.activePeer.username);
         }
     };
+
+    window.openChatWithPeer = async function (peerUsername) {
+        await window.initChatModule('chatModuleRoot');
+        if (!peerUsername) return;
+        const found = state.contacts.find((c) => c.username === peerUsername);
+        if (!found) {
+            await loadContacts();
+        }
+        await openConversation(peerUsername);
+    };
 })();

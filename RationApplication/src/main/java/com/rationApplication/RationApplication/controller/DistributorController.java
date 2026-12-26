@@ -58,6 +58,13 @@ public class DistributorController {
                 response.put("message", "Beneficiary not found");
                 return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
             }
+            if (transactionService.hasClaimedThisMonth(beneficiary.getUsername())) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("alreadyClaimed", true);
+                response.put("message", "Beneficiary has already claimed ration for " + java.time.YearMonth.now());
+                return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+            }
             if (beneficiary.getEmail() == null || beneficiary.getEmail().isEmpty()) {
                 Map<String, Object> response = new HashMap<>();
                 response.put("success", false);
@@ -161,6 +168,11 @@ public class DistributorController {
             QRCodeResponse response = qrCodeService.scanQRCode(qrData);
 
             if (response.isSuccess()) {
+                if (transactionService.hasClaimedThisMonth(response.getRationCardNumber())) {
+                    return new ResponseEntity<>(
+                            new QRCodeResponse("Beneficiary has already claimed ration for " + java.time.YearMonth.now(), false),
+                            HttpStatus.CONFLICT);
+                }
                 return new ResponseEntity<>(response, HttpStatus.OK);
             } else {
                 return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
@@ -189,6 +201,13 @@ public class DistributorController {
                     response.put("success", false);
                     response.put("message", "Beneficiary not found");
                     return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+                }
+
+                if (transactionService.hasClaimedThisMonth(beneficiary.getUsername())) {
+                    response.put("success", false);
+                    response.put("alreadyClaimed", true);
+                    response.put("message", "Beneficiary has already claimed ration for " + java.time.YearMonth.now());
+                    return new ResponseEntity<>(response, HttpStatus.CONFLICT);
                 }
 
                 response.put("success", true);
